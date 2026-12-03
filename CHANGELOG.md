@@ -7,6 +7,42 @@ to do something by hand, such as re-running the setup.
 The skin's menu (the palette button at the bottom of the rail) shows the version you run, and the
 entries below when an update is waiting.
 
+## 1.5.0 (2026-12-03)
+
+- **Pixel field**: a new hardware-instrument look in light and dark. Instrument black or daylight
+  aluminium, Geist, Geist Mono and Doto (embedded, so they work offline), and one LED amber that
+  only lights what is alive or chosen: running work, the open project and thread, a selected
+  answer, or a warning that needs attention.
+- **LED field**: an animated, softly terraced dot-matrix background running off the main thread
+  in a Web Worker (`OffscreenCanvas`), edge-to-edge behind the window (including beside and below
+  the composer, with a dynamic masked scroll fade for messages). Valleys stay at a faint resting
+  LED glow instead of dead black, upper ridges warm to amber (stronger while threads run), the
+  chat column stays calm with a wide smooth feather behind text, and the field pauses when the
+  window is hidden or motion is reduced.
+- **LED working loop & active waiting threads**: a 3×3 dot loop replaces the spinning rings in
+  rows, the rail and the running-threads list. Threads waiting on active subthreads or background
+  tasks now count as active (slower LED beat + "waiting" label) and are included in working badges.
+- **Thread rows**: full-width titles on line one, with project, branch, PR diff and agent status
+  on a compact mono line underneath. Hovering "Settle" overlays the end of the title cleanly
+  instead of cropping it at rest.
+- **Questions & answers**: pending questions now render with a mono header, stronger question
+  hierarchy, distinctly bordered option tiles with amber selection state and shortcut keycaps, and
+  proper sizing for labelled submit buttons (`Next` / `Submit`). Answered questions in the
+  timeline render as scannable Q&A cards with an amber-edged answer strip.
+- **Status & reconnecting banners**: environment connection notices (reconnecting, offline,
+  updates, usage limits) are now solid `10px` instrument cards with a left status rail, pixel
+  separator, and bordered action buttons instead of translucent pills.
+- **Quieter rail**: projects, running work and Settings only. The skin menu appears in the rail
+  only when an update waits; right-click Settings to open it any time (including the Dark / Light
+  toggle).
+- **In-chat renders & details panel**: in-chat renders sit directly in the thread under a mono
+  caption and inherit the theme's tokens; the right-hand details panel is a flat card with mono
+  section labels.
+- **Updater agent & fixes**: the local updater agent falls back across ports `47391`, `46127`,
+  and `48213` if one is taken; `auto-apply.sh` restarts the agent after skin updates; Stop & steer
+  follows T3's updated message markup; fixed white T3 wordmark/toggle contrast on the light title
+  bar.
+
 ## 1.4.1 (2026-11-08)
 
 - **Stop & steer**: the button no longer overlaps the "Steer" label when you hover it. It now

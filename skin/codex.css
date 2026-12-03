@@ -5,93 +5,100 @@
  * Everything is scoped to html.codex-skin so the skin can be toggled off at runtime.
  */
 
-/* ---------- Palette ---------- */
+/* ---------- Palette ----------
+ * Pixel field: an instrument panel. Neutral daylight aluminium in light, instrument black in
+ * dark, and one LED amber that only lights what is alive or chosen (running work, the open
+ * project, a number that needs attention). Fonts: Geist, Geist Mono, Doto (skin/fonts.css).
+ */
 
 html.codex-skin {
-  --cx-chrome: #e9ebee;
-  --cx-surface: #eff1f5;
-  --cx-sidebar-panel: #edeff2;
-  /* Depth, measured on Codex: sidebar + conversation form one raised card. A crisp edge
-   * (#dfe1e5 on the frame) and a soft ~8px shadow that darkens the frame toward it. */
-  --cx-panel-edge: rgba(60, 64, 90, 0.075);
-  --cx-panel-shadow: 0 0 1px rgba(30, 32, 48, 0.035), 0 1px 3px rgba(30, 32, 48, 0.03), 0 0 12px rgba(30, 32, 48, 0.045);
-  --cx-panel-shade: rgba(30, 32, 48, 0.03);
-  /* Panel edges are hairlines: one device pixel on Retina, like Codex. */
+  --cx-canvas: #eeeeec;
+  --cx-chrome: var(--cx-canvas);
+  --cx-surface: var(--cx-canvas);
+  --cx-sidebar-panel: #ffffff;
+  --cx-raised: #f3f3f1;
+  --cx-inset: #f8f8f6;
+  --cx-panel-edge: rgba(0, 0, 0, 0.08);
+  --cx-panel-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --cx-panel-shade: rgba(0, 0, 0, 0.03);
   --cx-hairline: 1px;
-  --cx-ink: #4c4f69;
-  --cx-ink-inverse: #eff1f5;
-  --cx-text-secondary: color-mix(in srgb, var(--cx-ink) 70%, transparent);
-  --cx-text-tertiary: color-mix(in srgb, var(--cx-ink) 50%, transparent);
-  --cx-row-text: color-mix(in srgb, var(--cx-ink) 88%, transparent);
-  --cx-tint-1: color-mix(in srgb, var(--cx-ink) 4%, transparent);
-  --cx-tint-2: color-mix(in srgb, var(--cx-ink) 6%, transparent);
-  --cx-tint-3: color-mix(in srgb, var(--cx-ink) 9%, transparent);
-  /* Measured on Codex: the selected row is #e4e6ec on the #edeff2 sidebar. */
-  --cx-row-selected: color-mix(in srgb, var(--cx-ink) 5.5%, transparent);
-  --cx-border: rgba(76, 79, 105, 0.078);
-  --cx-border-heavy: rgba(76, 79, 105, 0.117);
-  /* Composer: one opaque material, with the context strip one step darker behind it. */
-  /* Measured on Codex: the composer is barely lighter than the page; a crisp hairline and a
-   * tight shadow define it, not a lighter fill. */
-  --cx-composer: #f1f3f6;
-  --cx-composer-strip: #e6e9ee;
-  --cx-composer-edge: rgba(76, 79, 105, 0.16);
-  --cx-composer-radius: 16px;
-  --cx-composer-shadow: 0 1px 1px rgba(76, 79, 105, 0.05), 0 3px 10px -3px rgba(76, 79, 105, 0.1);
-  --cx-card: #f2f4f7;
-  --cx-popover: #f7f8fa;
-  /* Codex's own blue (links, focus, upgrade), not a theme violet. */
-  --cx-accent: #0169cc;
-  /* One soft highlight (lilac) for the few things that should catch the eye: work in
-   * progress and the selected project. Links and focus keep Codex's blue. */
-  --cx-highlight: #9a7fd8;
-  --cx-working: var(--cx-highlight);
-  --cx-danger: #e02e2a;
-  --cx-warning: #e25507;
-  --cx-success: #00a240;
-  --cx-selection: rgba(1, 105, 204, 0.2);
+  --cx-ink: #141414;
+  --cx-ink-inverse: #ffffff;
+  --cx-text-secondary: #62625c;
+  --cx-text-tertiary: #86867f;
+  --cx-row-text: #2e2e2c;
+  --cx-tint-1: rgba(0, 0, 0, 0.03);
+  --cx-tint-2: rgba(0, 0, 0, 0.05);
+  --cx-tint-3: rgba(0, 0, 0, 0.08);
+  --cx-row-selected: var(--cx-raised);
+  --cx-border: rgba(0, 0, 0, 0.08);
+  --cx-border-heavy: rgba(0, 0, 0, 0.14);
+  --cx-composer: #ffffff;
+  --cx-composer-strip: var(--cx-raised);
+  --cx-composer-edge: rgba(0, 0, 0, 0.12);
+  --cx-composer-radius: 14px;
+  --cx-composer-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 18px 44px rgba(0, 0, 0, 0.1);
+  --cx-card: #ffffff;
+  --cx-popover: #ffffff;
+  --cx-amber: #e8560e;
+  --cx-amber-text: #c2440a;
+  --cx-on-amber: #ffffff;
+  --cx-accent: var(--cx-amber-text);
+  --cx-highlight: var(--cx-amber);
+  --cx-working: var(--cx-amber);
+  --cx-danger: #c93c3c;
+  --cx-warning: var(--cx-amber-text);
+  --cx-success: #1e8a4c;
+  --cx-track: #e2e2de;
+  --cx-selection: rgba(232, 86, 14, 0.18);
   --cx-alert-mix: 8%;
-  --cx-update-mix: 12%;
+  --cx-update-mix: 10%;
+  /* LED field: dot colour and how strongly it shows. */
+  --cx-field-ink: 20, 20, 20;
+  --cx-field-alpha: 0.5;
   --cx-rail: 52px;
   --cx-panel-radius: 12px;
-  --cx-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
+  --cx-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 10px 30px rgba(0, 0, 0, 0.05);
+  --cx-font: "Geist", -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif;
+  --cx-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --cx-led: "Doto", "Geist Mono", ui-monospace, monospace;
 }
 
-/* Codex default dark: #181818 surface, white ink at contrast 60, kept soft (#dfdfdf). */
 html.codex-skin.dark {
-  --cx-chrome: #242424;
-  --cx-surface: #181818;
-  --cx-sidebar-panel: #1c1c1c;
+  --cx-canvas: #0b0b0c;
+  --cx-sidebar-panel: #131314;
+  --cx-raised: #1b1b1d;
+  --cx-inset: #0f0f10;
   --cx-panel-edge: rgba(255, 255, 255, 0.07);
-  --cx-panel-shadow: 0 0 1px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.3), 0 0 14px rgba(0, 0, 0, 0.35);
-  --cx-panel-shade: rgba(0, 0, 0, 0.22);
-  --cx-ink: #dfdfdf;
-  --cx-ink-inverse: #161616;
-  --cx-text-secondary: rgba(255, 255, 255, 0.62);
-  --cx-text-tertiary: rgba(255, 255, 255, 0.44);
-  --cx-row-text: rgba(255, 255, 255, 0.8);
-  --cx-tint-1: rgba(255, 255, 255, 0.04);
-  --cx-tint-2: rgba(255, 255, 255, 0.065);
-  --cx-tint-3: rgba(255, 255, 255, 0.085);
-  --cx-row-selected: rgba(255, 255, 255, 0.06);
-  --cx-border: rgba(255, 255, 255, 0.075);
-  --cx-border-heavy: rgba(255, 255, 255, 0.13);
-  --cx-composer: #2c2c2c;
-  --cx-composer-strip: #222222;
-  --cx-composer-edge: rgba(255, 255, 255, 0.09);
-  --cx-composer-radius: 16px;
-  --cx-composer-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -6px rgba(0, 0, 0, 0.45);
-  --cx-card: #1f1f1f;
-  --cx-popover: #2a2a2a;
-  --cx-accent: #339cff;
-  --cx-highlight: #c3b2f0;
-  --cx-working: var(--cx-highlight);
-  --cx-danger: #f28b88;
-  --cx-warning: #f0a77d;
-  --cx-success: #7fcf9c;
-  --cx-selection: rgba(196, 177, 242, 0.26);
+  --cx-panel-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 10px 30px rgba(0, 0, 0, 0.35);
+  --cx-panel-shade: rgba(0, 0, 0, 0.25);
+  --cx-ink: #f2f2f0;
+  --cx-ink-inverse: #0b0b0c;
+  --cx-text-secondary: #92928d;
+  --cx-text-tertiary: #72726d;
+  --cx-row-text: #c9c9c4;
+  --cx-tint-1: rgba(255, 255, 255, 0.035);
+  --cx-tint-2: rgba(255, 255, 255, 0.06);
+  --cx-tint-3: rgba(255, 255, 255, 0.09);
+  --cx-border: rgba(255, 255, 255, 0.07);
+  --cx-border-heavy: rgba(255, 255, 255, 0.12);
+  --cx-composer: #131314;
+  --cx-composer-edge: rgba(255, 255, 255, 0.12);
+  --cx-composer-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --cx-card: #131314;
+  --cx-popover: #161617;
+  --cx-amber: #ff6a1a;
+  --cx-amber-text: #ff8a4c;
+  --cx-on-amber: #0b0b0c;
+  --cx-danger: #f07a7a;
+  --cx-success: #7fd49b;
+  --cx-track: #26262a;
+  --cx-selection: rgba(255, 106, 26, 0.26);
   --cx-alert-mix: 14%;
-  --cx-update-mix: 16%;
+  --cx-update-mix: 14%;
+  --cx-field-ink: 150, 150, 154;
+  --cx-field-alpha: 1;
+  --cx-card-shadow: none;
 }
 
 /* ---------- T3 token remap ----------
@@ -1127,6 +1134,7 @@ html.codex-skin [data-timeline-row-kind="turn-fold"] button {
  * of those layers is dropped and the surfaces below carry their own fill. */
 html.codex-skin [data-slot="composer-shell"]::before,
 html.codex-skin [data-slot="composer-context-strip"]::before,
+html.codex-skin [data-slot="composer-host"]::before,
 html.codex-skin [data-slot="composer-host"]::after,
 html.codex-skin [data-chat-composer-main-surface]::after {
   display: none !important;
@@ -1145,6 +1153,8 @@ html.codex-skin [data-slot="composer-shell"] {
 }
 
 html.codex-skin [data-slot="composer-context-strip"] {
+  position: relative;
+  z-index: 0;
   margin: 0 auto -20px !important;
   width: calc(100% - 28px) !important;
   min-height: 0;
@@ -1153,6 +1163,18 @@ html.codex-skin [data-slot="composer-context-strip"] {
   background: var(--cx-composer-strip) !important;
   box-shadow: inset 0 0 0 1px var(--cx-border);
   color: var(--cx-text-secondary) !important;
+}
+
+/* When a top drawer (pending question, approval, banner) sits above the composer, keep the
+ * context strip tucked underneath the composer instead of jumping above the drawer. */
+html.codex-skin [data-slot="composer-shell"]:has([data-chat-composer-top-drawer], [data-composer-banner-stack] > [data-composer-banner-surface="attached"]) {
+  flex-direction: column;
+}
+
+html.codex-skin [data-slot="composer-shell"]:has([data-chat-composer-top-drawer], [data-composer-banner-stack] > [data-composer-banner-surface="attached"]) [data-slot="composer-context-strip"] {
+  margin: -20px auto 0 !important;
+  padding: 23px 8px 3px !important;
+  border-radius: 0 0 14px 14px;
 }
 
 html.codex-skin [data-slot="composer-context-strip"] button,
@@ -1170,6 +1192,8 @@ html.codex-skin [data-slot="composer-context-strip"] button:hover {
 }
 
 html.codex-skin [data-slot="composer-host"] {
+  position: relative;
+  z-index: 1;
   box-shadow: none !important;
   border-radius: var(--cx-composer-radius) !important;
 }
@@ -1198,23 +1222,448 @@ html.codex-skin [data-thread-context-over] [data-chat-composer-surface] {
 html.codex-skin [data-chat-composer-top-drawer] {
   background: var(--cx-composer-strip) !important;
   border-color: var(--cx-border) !important;
+  border-radius: 14px 14px 0 0 !important;
+  box-shadow: inset 0 0 0 1px var(--cx-border) !important;
   backdrop-filter: none !important;
 }
 
-/* The conversation scrolls under the composer: fade it out above, hide it below. */
-html.codex-skin [data-chat-composer-overlay].bottom-0 {
-  background: var(--cx-surface) !important;
+/* T3's own glass outline/fill for the drawer is dropped; the drawer paints itself, tucked under
+ * the composer like the context strip. */
+html.codex-skin [data-chat-composer-top-drawer]::before {
+  display: none !important;
 }
 
-html.codex-skin [data-chat-composer-overlay].bottom-0::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  height: 28px;
-  background: linear-gradient(to bottom, transparent, var(--cx-surface));
-  pointer-events: none;
+/* ---------- Status banners ----------
+ * T3's notice stack: environment connection (reconnecting, offline), server updates, usage limits,
+ * branch changes. Each [data-composer-banner-stack] holds one banner, either detached (below the
+ * new-thread composer) or attached (tucked above a thread's composer). Questions, approvals and the
+ * stash drawer use the same banner element outside a stack, so they are never matched here.
+ * T3 paints the surface on ::before, as translucent glass: here it is an opaque card with a rail.
+ * The rail is a gradient, not an inset shadow, so its inner edge stays straight at the corners. */
+html.codex-skin [data-composer-banner-stack] > [data-slot="composer-banner"] {
+  --cx-banner-status: var(--cx-text-tertiary);
+  --cx-banner-icon: var(--cx-text-secondary);
+  --cx-banner-fill: var(--cx-card);
+  --composer-banner-icon-column: 26px;
+  --composer-banner-padding-block: 7px;
+  padding-inline: 14px 8px;
+}
+
+html.codex-skin [data-composer-banner-stack] > [data-slot="composer-banner"][data-variant="warning"] {
+  --cx-banner-status: var(--cx-amber);
+  --cx-banner-icon: var(--cx-amber-text);
+  --cx-banner-fill: color-mix(in srgb, var(--cx-amber) 3%, var(--cx-card));
+}
+
+html.codex-skin [data-composer-banner-stack] > [data-slot="composer-banner"][data-variant="error"] {
+  --cx-banner-status: var(--cx-danger);
+  --cx-banner-icon: var(--cx-danger);
+  --cx-banner-fill: color-mix(in srgb, var(--cx-danger) 4%, var(--cx-card));
+}
+
+html.codex-skin [data-composer-banner-stack] > [data-slot="composer-banner"][data-variant="success"] {
+  --cx-banner-status: var(--cx-success);
+  --cx-banner-icon: var(--cx-success);
+}
+
+html.codex-skin [data-composer-banner-stack] > [data-slot="composer-banner"]::before {
+  border: 1px solid var(--cx-border-heavy) !important;
+  border-radius: 10px !important;
+  background: linear-gradient(90deg, var(--cx-banner-status) 3px, transparent 3px) border-box, var(--cx-banner-fill) border-box !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+}
+
+html.codex-skin [data-composer-banner-stack] > [data-composer-banner-surface="attached"]::before {
+  border-radius: 10px 10px 0 0 !important;
+}
+
+/* Stacked above a thread: only the top banner keeps its rounded corners. */
+html.codex-skin [data-composer-banner-stack] + [data-composer-banner-stack] > [data-composer-banner-surface="attached"]::before {
+  border-radius: 0 !important;
+}
+
+html.codex-skin [data-composer-banner-stack] [data-composer-banner-row] {
+  column-gap: 10px;
+  row-gap: 6px;
+}
+
+html.codex-skin [data-composer-banner-stack] [data-slot="composer-banner-icon"] {
+  width: 14px;
+  color: var(--cx-banner-icon);
+}
+
+html.codex-skin [data-composer-banner-stack] [data-slot="composer-banner-icon"] > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* T3 wraps the title and the detail in one display:contents span each. */
+html.codex-skin [data-composer-banner-stack] [data-slot="composer-banner-content"] {
+  gap: 9px;
+  font-size: 12.5px;
+}
+
+html.codex-skin [data-composer-banner-stack] [data-slot="composer-banner-content"] > span.contents:first-child > span:first-child {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 26px;
+  color: var(--cx-ink);
+}
+
+html.codex-skin [data-composer-banner-stack] [data-slot="composer-banner-content"] > span.contents + span.contents > span:first-child {
+  color: var(--cx-text-secondary);
+}
+
+/* One pixel between title and detail. T3 hides the detail under 400px, so the pixel goes too. */
+@container (min-width: 400px) {
+  html.codex-skin [data-composer-banner-stack] [data-slot="composer-banner-content"] > span.contents:has(+ span.contents)::after {
+    content: "";
+    flex: none;
+    align-self: center;
+    width: 3px;
+    height: 3px;
+    background: var(--cx-text-tertiary);
+  }
+}
+
+html.codex-skin [data-composer-banner-stack] [data-slot="composer-banner-actions"] {
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Text actions (.h-7) are keys; the dismiss cross stays a bare icon. */
+html.codex-skin [data-composer-banner-stack] [data-slot="composer-banner-actions"] :is(button, a).h-7 {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--cx-border-heavy);
+  border-radius: 6px !important;
+  background: var(--cx-tint-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--cx-ink);
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, scale 120ms ease;
+}
+
+html.codex-skin [data-composer-banner-stack] [data-slot="composer-banner-actions"] :is(button, a).h-7::before {
+  border-radius: 5px;
+}
+
+html.codex-skin [data-composer-banner-stack] [data-slot="composer-banner-actions"] :is(button, a).h-7:is(:hover, [data-pressed]) {
+  border-color: color-mix(in srgb, var(--cx-ink) 26%, transparent);
+  background: var(--cx-tint-3);
+}
+
+/* Icon buttons: dismiss, and the "i" T3 adds when the text is cut short. */
+html.codex-skin [data-composer-banner-stack] :is([data-slot="composer-banner-actions"], [data-slot="composer-banner-content"]) button:not(.h-7):has(> svg:only-child) {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px !important;
+}
+
+@media (max-width: 639px) {
+  html.codex-skin [data-composer-banner-stack] > [data-slot="composer-banner"] {
+    padding-inline: 12px 7px;
+  }
+
+  html.codex-skin [data-composer-banner-stack] [data-composer-banner-row] {
+    column-gap: 8px;
+  }
+
+  html.codex-skin [data-composer-banner-stack] [data-slot="composer-banner-content"] {
+    gap: 4px;
+  }
+}
+
+/* ---------- Pending question ----------
+ * Scoped to a drawer that holds a question (T3's collapse toggle), so approvals and banners that
+ * share the drawer keep their own layout. Reads top to bottom as header, question, answers: each
+ * answer is its own tile, and amber marks only the chosen one. */
+html.codex-skin [data-chat-composer-top-drawer]:has([data-pending-user-input-toggle]) {
+  --cx-qa-tile: var(--cx-card);
+  --cx-qa-tile-hover: var(--cx-card);
+  --cx-qa-line: var(--cx-border-heavy);
+  --cx-qa-line-hover: rgba(0, 0, 0, 0.3);
+  --cx-qa-mark: rgba(0, 0, 0, 0.42);
+  padding-top: 0;
+}
+
+html.codex-skin.dark [data-chat-composer-top-drawer]:has([data-pending-user-input-toggle]) {
+  --cx-qa-tile: var(--cx-tint-1);
+  --cx-qa-tile-hover: var(--cx-tint-3);
+  --cx-qa-line-hover: rgba(255, 255, 255, 0.24);
+  --cx-qa-mark: rgba(255, 255, 255, 0.42);
+}
+
+/* Header: instrument eyebrow. The line under it comes from the panel, so it goes when collapsed. */
+html.codex-skin [data-pending-user-input-toggle] {
+  min-height: 38px;
+  padding: 4px 8px 4px 14px !important;
+  border-radius: 10px;
+}
+
+html.codex-skin [data-pending-user-input-toggle] > [data-slot="composer-banner-content"] {
+  padding-inline: 0 !important;
+}
+
+html.codex-skin [data-pending-user-input-toggle] > [data-slot="composer-banner-content"] > span:first-child,
+html.codex-skin [data-pending-user-input-toggle] > [data-slot="composer-banner-actions"] > span:first-child:not([data-slot]) {
+  font-family: var(--cx-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  color: var(--cx-text-secondary);
+}
+
+html.codex-skin [data-pending-user-input-toggle] > [data-slot="composer-banner-content"] > span:first-child {
+  text-transform: uppercase;
+}
+
+html.codex-skin [data-pending-user-input-toggle] > [data-slot="composer-banner-actions"] > span:first-child:not([data-slot]) {
+  margin-inline-end: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+html.codex-skin [data-pending-user-input-toggle="expanded"] + [data-slot="collapsible-panel"] {
+  margin-inline: -4px;
+  border-top: 1px solid var(--cx-border);
+}
+
+/* Tiles are taller than T3's bare rows: let three long answers show without scrolling. */
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] > [role="presentation"] {
+  max-height: min(30rem, 48dvh);
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] .wrap-anywhere {
+  padding: 14px 18px 12px;
+}
+
+/* T3 shifts the content when it scrolls; the 18px gutter already clears the scrollbar. */
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] [data-slot="scroll-area-viewport"] > div {
+  padding-inline-end: 0;
+}
+
+/* Question */
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] .wrap-anywhere > .chat-markdown {
+  padding: 0;
+  font-size: 14.5px !important;
+  font-weight: 500;
+  line-height: 21px !important;
+  color: var(--cx-ink);
+}
+
+/* Answers */
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] .wrap-anywhere > .chat-markdown + div {
+  display: grid;
+  gap: 8px;
+  margin: 13px 0 0;
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed] {
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--cx-qa-line);
+  border-radius: 10px;
+  background: var(--cx-qa-tile);
+  color: var(--cx-row-text);
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed]:hover:not(:disabled) {
+  border-color: var(--cx-qa-line-hover);
+  background: var(--cx-qa-tile-hover);
+  color: var(--cx-ink);
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed]:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--cx-ink) 55%, transparent);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed] > div > span:first-child {
+  font-size: 13.5px;
+  font-weight: 450;
+  line-height: 20px;
+}
+
+/* Label over a description: the label takes the weight, the description steps back. */
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed] > div > span:first-child:not(:last-child) {
+  font-weight: 500;
+  color: var(--cx-ink);
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed] > div > span + span {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--cx-text-secondary);
+}
+
+/* Radio and checkbox */
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed] > span:first-child > span {
+  border-color: var(--cx-qa-mark);
+  background: transparent;
+  box-shadow: none;
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed="false"]:hover:not(:disabled) > span:first-child > span {
+  border-color: var(--cx-ink);
+}
+
+/* Shortcut key, level with the first line of text */
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed] [data-slot="kbd"] {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid var(--cx-qa-line);
+  border-radius: 5px;
+  background: var(--cx-inset);
+  font-family: var(--cx-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--cx-text-secondary);
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed] > span:last-child:has(> [data-slot="kbd"]) {
+  width: auto;
+  margin-inline-start: 6px;
+}
+
+/* Chosen: the only amber in the drawer. */
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed="true"],
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed="true"]:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--cx-amber) 62%, transparent);
+  background: linear-gradient(color-mix(in srgb, var(--cx-amber) 11%, transparent), color-mix(in srgb, var(--cx-amber) 11%, transparent)), var(--cx-qa-tile);
+  color: var(--cx-ink);
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed="true"] > span:first-child > span {
+  border-color: var(--cx-amber);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cx-amber) 20%, transparent);
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed="true"] > span:first-child > span > span {
+  background: var(--cx-amber);
+  color: var(--cx-on-amber);
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed="true"] > span:first-child > span > span::before {
+  background: var(--cx-on-amber);
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed="true"] > div > span + span {
+  color: color-mix(in srgb, var(--cx-ink) 74%, transparent);
+}
+
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed="true"] [data-slot="kbd"] {
+  border-color: color-mix(in srgb, var(--cx-amber) 48%, transparent);
+  background: color-mix(in srgb, var(--cx-amber) 14%, transparent);
+  color: var(--cx-amber-text);
+}
+
+/* An option's preview sits under its tile, lined up with the tile's text. */
+html.codex-skin [data-pending-user-input-toggle] + [data-slot="collapsible-panel"] button[aria-pressed] + .chat-markdown {
+  padding: 6px 12px 4px 39px;
+  font-size: 12.5px !important;
+  line-height: 18px !important;
+  color: var(--cx-text-secondary);
+}
+
+/* ---------- Answered question (timeline) ----------
+ * Closed: one line, question muted and answer in ink on an amber tag. Open: one card per question,
+ * the answer on its own amber-edged row. T3 marks an answer only by its indent (.ms-3). */
+html.codex-skin [data-v2-item-type="user_input_request"] > [role="button"] p > span:first-child {
+  flex: 0 1 auto;
+  color: var(--cx-text-secondary);
+}
+
+html.codex-skin [data-v2-item-type="user_input_request"] > [role="button"] p > span + span {
+  flex: 0 0 auto;
+  max-width: 62%;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--cx-amber) 12%, transparent);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--cx-ink);
+}
+
+/* Open, the cards already say what was answered. */
+html.codex-skin [data-v2-item-type="user_input_request"] > [role="button"][aria-expanded="true"] p > span + span {
+  display: none;
+}
+
+html.codex-skin [data-v2-item-type="user_input_request"] > [role="button"] + div > .space-y-2 {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+  margin-bottom: 6px;
+}
+
+html.codex-skin [data-v2-item-type="user_input_request"] > [role="button"] + div > .space-y-2 > .space-y-1 {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--cx-border-heavy);
+  border-radius: 10px;
+  background: var(--cx-card);
+}
+
+html.codex-skin [data-v2-item-type="user_input_request"] .space-y-1 > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+html.codex-skin [data-v2-item-type="user_input_request"] .space-y-1 > p:not(.ms-3) {
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--cx-text-secondary);
+}
+
+html.codex-skin [data-v2-item-type="user_input_request"] .space-y-1 > p.ms-3 {
+  padding: 9px 14px 10px;
+  box-shadow: inset 2px 0 0 var(--cx-amber);
+  background: color-mix(in srgb, var(--cx-amber) 8%, transparent);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--cx-ink);
+}
+
+html.codex-skin [data-v2-item-type="user_input_request"] .space-y-1 > div {
+  margin: 0;
+  padding: 8px 14px 10px;
+}
+
+html.codex-skin [data-v2-item-type="user_input_request"] .space-y-1 > div:empty {
+  display: none;
+}
+
+/* The conversation scrolls under the composer. The overlay stays transparent so the pixel field
+ * runs to the window's bottom edge; the message scroller fades out above the composer and is
+ * masked away behind it instead. --cx-composer-mask is the overlay's live height (codex.js). */
+html.codex-skin [data-chat-composer-overlay].bottom-0 {
+  background: transparent !important;
+}
+
+html.codex-skin .messages-timeline-scroll.topbar-scroll-fade {
+  /* T3's top fade and scrollbar strip are kept; only the body layer gains a bottom fade. */
+  mask-image:
+    linear-gradient(rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.1) 10%, rgba(0, 0, 0, 0.3) 24%, rgba(0, 0, 0, 0.58) 42%, rgba(0, 0, 0, 0.82) 62%, rgba(0, 0, 0, 0.96) 82%, #000 100%),
+    linear-gradient(to bottom, #000 calc(100% - var(--cx-composer-mask, 0px) - var(--cx-composer-fade, 0px)), transparent calc(100% - var(--cx-composer-mask, 0px)), transparent),
+    linear-gradient(#000, #000) !important;
+  -webkit-mask-image:
+    linear-gradient(rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.1) 10%, rgba(0, 0, 0, 0.3) 24%, rgba(0, 0, 0, 0.58) 42%, rgba(0, 0, 0, 0.82) 62%, rgba(0, 0, 0, 0.96) 82%, #000 100%),
+    linear-gradient(to bottom, #000 calc(100% - var(--cx-composer-mask, 0px) - var(--cx-composer-fade, 0px)), transparent calc(100% - var(--cx-composer-mask, 0px)), transparent),
+    linear-gradient(#000, #000) !important;
 }
 
 /* "Scroll to end": a solid Codex pill instead of a blurred glass chip. */
@@ -1255,8 +1704,9 @@ html.codex-skin [data-chat-composer-footer] [data-slot="separator"] {
 }
 
 /* Send / stop buttons: plain ink circles (drop T3's stage-art fill and red stop).
- * Only the round buttons: split buttons like "Compact and send" keep their own shape. */
-html.codex-skin [data-chat-composer-actions="right"] button.rounded-full:is(.w-9, .size-8) {
+ * Only icon-only round buttons: labelled buttons like "Next" / "Submit" or "Compact and send"
+ * keep their own width so text is never clipped. */
+html.codex-skin [data-chat-composer-actions="right"] button.rounded-full:is(.w-9, .size-8):has(svg) {
   width: 32px !important;
   height: 32px !important;
   border-radius: 9999px !important;
@@ -1266,7 +1716,7 @@ html.codex-skin [data-chat-composer-actions="right"] button.rounded-full:is(.w-9
   overflow: hidden;
 }
 
-html.codex-skin [data-chat-composer-actions="right"] button.rounded-full:is(.w-9, .size-8):disabled {
+html.codex-skin [data-chat-composer-actions="right"] button.rounded-full:is(.w-9, .size-8):has(svg):disabled {
   opacity: 0.35;
 }
 
@@ -1466,7 +1916,7 @@ html.codex-skin {
   --chat-content-max-width: 50rem;
 }
 
-html.codex-skin:not(:has([data-thread-details-card])) {
+html.codex-skin:not([data-cx-details]) {
   --chat-content-max-width: 58rem;
 }
 
@@ -1799,10 +2249,10 @@ html.codex-skin .cx-rail-button[data-attention="true"]::before {
   box-shadow: 0 0 0 2px var(--cx-chrome);
 }
 
-/* Stop & steer: in the row of a waiting "Steer" label, left of it. The message's column (label,
-   then bubble) becomes a two-column grid while the button is there: button and label share the
+/* Stop & steer: in the row of a waiting "Steer" label, left of it. The label's parent (T3 has
+   changed which attributes it carries, so it is matched by holding the button) becomes a two-column grid while the button is there: button and label share the
    first row, everything else spans both columns below. No measuring, so nothing can overlap. */
-html.codex-skin [data-user-message-attribution]:has(> .cx-stop-steer) {
+html.codex-skin [data-cx-steer] {
   display: grid;
   grid-template-columns: 1fr auto;
   justify-items: end;
@@ -1810,16 +2260,16 @@ html.codex-skin [data-user-message-attribution]:has(> .cx-stop-steer) {
   column-gap: 7px;
 }
 
-html.codex-skin [data-user-message-attribution]:has(> .cx-stop-steer) > * {
+html.codex-skin [data-cx-steer] > * {
   grid-column: 1 / -1;
 }
 
-html.codex-skin [data-user-message-attribution] > .cx-stop-steer {
+html.codex-skin [data-cx-steer] > .cx-stop-steer {
   grid-row: 1;
   grid-column: 1;
 }
 
-html.codex-skin [data-user-message-attribution]:has(> .cx-stop-steer) > [data-user-message-intent] {
+html.codex-skin [data-cx-steer] > [data-user-message-intent] {
   grid-row: 1;
   grid-column: 2;
 }
@@ -1895,4 +2345,1190 @@ html.codex-skin .cx-stop-steer[data-state="error"] {
 
 html.codex-skin .cx-skin-news[hidden] {
   display: none;
+}
+
+
+/* ---------- Pixel field: LED working loop ----------
+ * A 3x3 dot loop in 8 frames: the element is the top-left dot, box-shadows draw the others.
+ * Size with --cx-led-d (dot) and --cx-led-p (pitch); the footprint is 2 pitches + 1 dot.
+ */
+@keyframes cx-led {
+  0% {
+    background-color: color-mix(in srgb, var(--cx-amber) 100%, var(--cx-track));
+    box-shadow: calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 0) 0 0 var(--cx-track), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 0) 0 0 var(--cx-track), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 1) 0 0 var(--cx-track), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 2) 0 0 var(--cx-track), calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 2) 0 0 color-mix(in srgb, var(--cx-amber) 14%, var(--cx-track)), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 2) 0 0 color-mix(in srgb, var(--cx-amber) 32%, var(--cx-track)), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 1) 0 0 color-mix(in srgb, var(--cx-amber) 60%, var(--cx-track)), var(--cx-led-p) var(--cx-led-p) 0 0 color-mix(in srgb, var(--cx-track) 60%, transparent);
+  }
+  12.5% {
+    background-color: color-mix(in srgb, var(--cx-amber) 60%, var(--cx-track));
+    box-shadow: calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 0) 0 0 color-mix(in srgb, var(--cx-amber) 100%, var(--cx-track)), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 0) 0 0 var(--cx-track), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 1) 0 0 var(--cx-track), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 2) 0 0 var(--cx-track), calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 2) 0 0 var(--cx-track), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 2) 0 0 color-mix(in srgb, var(--cx-amber) 14%, var(--cx-track)), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 1) 0 0 color-mix(in srgb, var(--cx-amber) 32%, var(--cx-track)), var(--cx-led-p) var(--cx-led-p) 0 0 color-mix(in srgb, var(--cx-track) 60%, transparent);
+  }
+  25% {
+    background-color: color-mix(in srgb, var(--cx-amber) 32%, var(--cx-track));
+    box-shadow: calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 0) 0 0 color-mix(in srgb, var(--cx-amber) 60%, var(--cx-track)), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 0) 0 0 color-mix(in srgb, var(--cx-amber) 100%, var(--cx-track)), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 1) 0 0 var(--cx-track), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 2) 0 0 var(--cx-track), calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 2) 0 0 var(--cx-track), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 2) 0 0 var(--cx-track), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 1) 0 0 color-mix(in srgb, var(--cx-amber) 14%, var(--cx-track)), var(--cx-led-p) var(--cx-led-p) 0 0 color-mix(in srgb, var(--cx-track) 60%, transparent);
+  }
+  37.5% {
+    background-color: color-mix(in srgb, var(--cx-amber) 14%, var(--cx-track));
+    box-shadow: calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 0) 0 0 color-mix(in srgb, var(--cx-amber) 32%, var(--cx-track)), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 0) 0 0 color-mix(in srgb, var(--cx-amber) 60%, var(--cx-track)), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 1) 0 0 color-mix(in srgb, var(--cx-amber) 100%, var(--cx-track)), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 2) 0 0 var(--cx-track), calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 2) 0 0 var(--cx-track), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 2) 0 0 var(--cx-track), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 1) 0 0 var(--cx-track), var(--cx-led-p) var(--cx-led-p) 0 0 color-mix(in srgb, var(--cx-track) 60%, transparent);
+  }
+  50% {
+    background-color: var(--cx-track);
+    box-shadow: calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 0) 0 0 color-mix(in srgb, var(--cx-amber) 14%, var(--cx-track)), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 0) 0 0 color-mix(in srgb, var(--cx-amber) 32%, var(--cx-track)), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 1) 0 0 color-mix(in srgb, var(--cx-amber) 60%, var(--cx-track)), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 2) 0 0 color-mix(in srgb, var(--cx-amber) 100%, var(--cx-track)), calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 2) 0 0 var(--cx-track), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 2) 0 0 var(--cx-track), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 1) 0 0 var(--cx-track), var(--cx-led-p) var(--cx-led-p) 0 0 color-mix(in srgb, var(--cx-track) 60%, transparent);
+  }
+  62.5% {
+    background-color: var(--cx-track);
+    box-shadow: calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 0) 0 0 var(--cx-track), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 0) 0 0 color-mix(in srgb, var(--cx-amber) 14%, var(--cx-track)), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 1) 0 0 color-mix(in srgb, var(--cx-amber) 32%, var(--cx-track)), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 2) 0 0 color-mix(in srgb, var(--cx-amber) 60%, var(--cx-track)), calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 2) 0 0 color-mix(in srgb, var(--cx-amber) 100%, var(--cx-track)), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 2) 0 0 var(--cx-track), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 1) 0 0 var(--cx-track), var(--cx-led-p) var(--cx-led-p) 0 0 color-mix(in srgb, var(--cx-track) 60%, transparent);
+  }
+  75% {
+    background-color: var(--cx-track);
+    box-shadow: calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 0) 0 0 var(--cx-track), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 0) 0 0 var(--cx-track), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 1) 0 0 color-mix(in srgb, var(--cx-amber) 14%, var(--cx-track)), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 2) 0 0 color-mix(in srgb, var(--cx-amber) 32%, var(--cx-track)), calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 2) 0 0 color-mix(in srgb, var(--cx-amber) 60%, var(--cx-track)), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 2) 0 0 color-mix(in srgb, var(--cx-amber) 100%, var(--cx-track)), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 1) 0 0 var(--cx-track), var(--cx-led-p) var(--cx-led-p) 0 0 color-mix(in srgb, var(--cx-track) 60%, transparent);
+  }
+  87.5% {
+    background-color: var(--cx-track);
+    box-shadow: calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 0) 0 0 var(--cx-track), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 0) 0 0 var(--cx-track), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 1) 0 0 var(--cx-track), calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 2) 0 0 color-mix(in srgb, var(--cx-amber) 14%, var(--cx-track)), calc(var(--cx-led-p) * 1) calc(var(--cx-led-p) * 2) 0 0 color-mix(in srgb, var(--cx-amber) 32%, var(--cx-track)), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 2) 0 0 color-mix(in srgb, var(--cx-amber) 60%, var(--cx-track)), calc(var(--cx-led-p) * 0) calc(var(--cx-led-p) * 1) 0 0 color-mix(in srgb, var(--cx-amber) 100%, var(--cx-track)), var(--cx-led-p) var(--cx-led-p) 0 0 color-mix(in srgb, var(--cx-track) 60%, transparent);
+  }
+}
+
+html.codex-skin {
+  --cx-led-d: 3px;
+  --cx-led-p: 3.5px;
+}
+
+/* Thread rows and the Working shelf: the LED loop replaces the spinning ring. */
+html.codex-skin [data-testid^="sidebar-row-"] span.font-medium.text-info-foreground::before,
+html.codex-skin [data-testid="sidebar-working-shelf-toggle"][data-cx-working="true"] > span:first-child::before {
+  width: var(--cx-led-d);
+  height: var(--cx-led-d);
+  margin: 0 calc(6px + var(--cx-led-p) * 2) 0 0;
+  border: 0;
+  border-radius: 0.5px;
+  transform: translateY(calc(var(--cx-led-p) * -1));
+  animation: cx-led 720ms steps(1, end) infinite;
+}
+
+html.codex-skin [data-testid^="sidebar-row-"] span.font-medium.text-info-foreground > span {
+  font-family: var(--cx-mono);
+  font-size: 11px;
+  color: var(--cx-amber-text);
+}
+
+/* Rail working badge: a bigger LED loop, the count as a small amber bubble. */
+html.codex-skin .cx-rail-spinner {
+  --cx-led-d: 4px;
+  --cx-led-p: 5px;
+  width: var(--cx-led-d);
+  height: var(--cx-led-d);
+  margin: -7px 0 0 -7px;
+  border: 0;
+  border-radius: 1px;
+  animation: cx-led 720ms steps(1, end) infinite;
+}
+
+html.codex-skin .cx-rail-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--cx-amber);
+  color: var(--cx-on-amber);
+  font: 600 10px/16px var(--cx-mono);
+  text-align: center;
+  letter-spacing: 0;
+}
+
+/* Project badges on rail tiles: a still amber chip, no spinning ring. */
+html.codex-skin .cx-rail-project-badge {
+  width: 15px;
+  height: 15px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--cx-amber);
+}
+
+html.codex-skin .cx-rail-project-badge::before {
+  display: none;
+}
+
+html.codex-skin .cx-rail-project-count {
+  color: var(--cx-on-amber);
+  font: 600 9px/1 var(--cx-mono);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.codex-skin .cx-rail-spinner,
+  html.codex-skin [data-testid^="sidebar-row-"] span.font-medium.text-info-foreground::before,
+  html.codex-skin [data-testid="sidebar-working-shelf-toggle"] > span:first-child::before {
+    animation-duration: 2.4s;
+  }
+}
+
+/* ---------- Pixel field: rail ---------- */
+
+html.codex-skin .cx-rail-button {
+  border-radius: 9px;
+}
+
+html.codex-skin .cx-rail-button[data-active="true"] {
+  background: var(--cx-raised);
+  box-shadow: inset 0 0 0 1px var(--cx-border-heavy);
+}
+
+/* The open project gets the one amber mark in the rail: a bar on its left edge. */
+html.codex-skin .cx-rail-button.cx-rail-project[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--cx-amber);
+}
+
+/* ---------- Pixel field: type ---------- */
+
+/* Wordmark: T3 in the dot-matrix face. */
+html.codex-skin a[aria-label="T3 Code home"] :is(img, svg, [role="img"]) {
+  display: none !important;
+}
+
+/* T3 paints its wordmark white (made for a dark title bar); follow the theme instead. */
+html.codex-skin a[aria-label="T3 Code home"],
+html.codex-skin a[aria-label="T3 Code home"] > span:first-child {
+  color: var(--cx-ink) !important;
+}
+
+html.codex-skin a[aria-label="T3 Code home"] > span:first-child > span {
+  color: var(--cx-text-secondary) !important;
+  font-weight: 400;
+}
+
+html.codex-skin a[aria-label="T3 Code home"] > span:first-child::before {
+  content: "T3";
+  margin-right: 5px;
+  font: 800 17px/1 var(--cx-led);
+  letter-spacing: 0.04em;
+  color: var(--cx-ink);
+}
+
+/* Sidebar: section toggles read as instrument labels. */
+html.codex-skin [data-testid$="-shelf-toggle"] {
+  font: 500 10.5px/1 var(--cx-mono) !important;
+  letter-spacing: 0.12em !important;
+  text-transform: uppercase;
+  color: var(--cx-text-tertiary) !important;
+}
+
+/* Thread rows: meta lines (project, time, machine, PR) in mono, the title in Geist. */
+html.codex-skin [data-testid="sidebar-row-card"] > div > div:not(:nth-child(2)) {
+  font-family: var(--cx-mono);
+  font-size: 11px;
+}
+
+html.codex-skin [data-testid="sidebar-row-card"] > div > div:nth-child(2) {
+  font-family: var(--cx-font);
+  font-size: 13.5px;
+  letter-spacing: -0.003em;
+}
+
+html.codex-skin [data-testid="sidebar-row-card"][aria-current="page"] {
+  box-shadow: inset 0 0 0 1px var(--cx-border) !important;
+}
+
+/* Code and numbers in the conversation keep the instrument voice. */
+html.codex-skin .chat-markdown :is(code, pre, kbd) {
+  font-family: var(--cx-mono);
+}
+
+/* ---------- Pixel field: the LED field ----------
+ * A canvas behind the conversation (codex.js draws it). The conversation area becomes its own
+ * stacking context so the canvas sits under every message, card and the composer.
+ */
+
+html.codex-skin .cx-field {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 600ms ease;
+}
+
+html.codex-skin .cx-field.is-ready {
+  opacity: 1;
+}
+
+html:not(.codex-skin) .cx-field {
+  display: none;
+}
+
+/* ---------- Pixel field: in-chat renders ----------
+ * A render belongs to the message: a mono caption from its title, a hairline, and the page
+ * itself on a transparent ground (codex.js passes the theme's tokens into the frame).
+ */
+
+html.codex-skin .cx-render-cap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 4px 10px;
+  font: 500 10.5px/1 var(--cx-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cx-text-secondary);
+}
+
+html.codex-skin .cx-render-cap::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--cx-border);
+}
+
+html.codex-skin .cx-render-cap span {
+  max-width: 70%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ---------- Pixel field: Stop & steer ---------- */
+
+html.codex-skin .cx-stop-steer {
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--cx-border-heavy);
+  color: var(--cx-row-text);
+  font: 500 12px/1 var(--cx-font);
+}
+
+html.codex-skin .cx-stop-steer::after {
+  display: none;
+}
+
+html.codex-skin .cx-stop-steer:hover,
+html.codex-skin .cx-stop-steer:focus-visible {
+  background: color-mix(in srgb, var(--cx-danger) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cx-danger) 45%, transparent);
+}
+
+html.codex-skin .cx-stop-steer[data-state="busy"] {
+  box-shadow: inset 0 0 0 1px var(--cx-border);
+  color: var(--cx-text-tertiary);
+}
+
+html.codex-skin .cx-stop-steer[data-state="error"] {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cx-amber) 45%, transparent);
+  color: var(--cx-amber-text);
+}
+
+/* The waiting "Steer" label: amber, mono, with the LED loop; the queued bubble gets an amber edge. */
+html.codex-skin [data-cx-steer] > [data-user-message-intent] {
+  display: inline-flex;
+  align-items: center;
+  font: 500 10.5px/1 var(--cx-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--cx-amber-text);
+}
+
+html.codex-skin [data-cx-steer] > [data-user-message-intent]::before {
+  content: "";
+  width: var(--cx-led-d);
+  height: var(--cx-led-d);
+  margin: 0 calc(6px + var(--cx-led-p) * 2) 0 0;
+  border-radius: 0.5px;
+  transform: translateY(calc(var(--cx-led-p) * -1));
+  animation: cx-led 720ms steps(1, end) infinite;
+}
+
+html.codex-skin [data-cx-steer] [data-user-message-bubble] {
+  box-shadow: inset 2px 0 0 var(--cx-amber), inset 0 0 0 1px var(--cx-border) !important;
+}
+
+/* ---------- Pixel field: popovers and title bar ---------- */
+
+/* Running-threads list: LED loops instead of rings, an instrument-label title. */
+html.codex-skin .cx-working-item > .cx-working-spinner {
+  width: var(--cx-led-d);
+  height: var(--cx-led-d);
+  margin: 0 calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 2) 0;
+  border: 0;
+  border-radius: 0.5px;
+  animation: cx-led 720ms steps(1, end) infinite;
+  animation-delay: var(--cx-spin-delay, 0ms);
+}
+
+html.codex-skin .cx-menu-title {
+  font: 500 10.5px/1.4 var(--cx-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+/* T3 paints the sidebar toggle white (made for a dark title bar); follow the theme. */
+html.codex-skin [data-slot="sidebar-trigger"] {
+  color: var(--cx-text-secondary) !important;
+}
+
+/* Skin menu: its name in the dot-matrix face. */
+html.codex-skin .cx-skin-menu .cx-menu-title {
+  font: 800 15px/1.2 var(--cx-led);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cx-ink);
+}
+
+/* ---------- Pixel field: sidebar, as designed ----------
+ * codex.js draws each thread row (.cx-row) from T3's store inside T3's own card; the card keeps
+ * its behaviour (click, menu, Settle) and its original content stays mounted but invisible.
+ * Measurements come from the Paper design: rows 8x10 padding, 7px corners, title 13.5/18,
+ * mono 11 meta, an 18px project chip, a 30px time lane.
+ */
+
+/* Search row: "Search threads", a ⌘K hint and a plus; the rail does the project filtering. */
+html.codex-skin [data-sidebar="sidebar"] [aria-label="Search threads"] {
+  font: 13.5px/20px var(--cx-font) !important;
+}
+
+html.codex-skin [data-sidebar="sidebar"] [aria-label="Search threads"]::placeholder {
+  color: var(--cx-text-tertiary);
+}
+
+html.codex-skin .cx-kbd {
+  flex: none;
+  margin-right: 2px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--cx-border);
+  font: 10.5px/14px var(--cx-mono);
+  color: var(--cx-text-tertiary);
+}
+
+html.codex-skin [data-sidebar="sidebar"] :is([aria-label="Projects"], [aria-label^="Projects: "], [aria-label^="Filter threads by project"]) {
+  display: none !important;
+}
+
+html.codex-skin [data-sidebar="sidebar"] button[aria-label="New thread"] svg,
+html.codex-skin [data-sidebar="sidebar"] button[aria-label^="New thread in "] svg {
+  display: none;
+}
+
+html.codex-skin [data-sidebar="sidebar"] :is(button[aria-label="New thread"], button[aria-label^="New thread in "]) {
+  color: var(--cx-text-secondary);
+  background:
+    linear-gradient(currentColor, currentColor) center / 12px 1.5px no-repeat,
+    linear-gradient(currentColor, currentColor) center / 1.5px 12px no-repeat !important;
+}
+
+html.codex-skin [data-sidebar="sidebar"] :is(button[aria-label="New thread"], button[aria-label^="New thread in "]):hover {
+  color: var(--cx-ink);
+  background-color: var(--cx-tint-2) !important;
+}
+
+html.codex-skin .cx-new-chat {
+  display: none !important;
+}
+
+/* Section label above the list. */
+html.codex-skin .cx-section-label {
+  display: flex;
+  align-items: center;
+  padding: 14px 8px 6px;
+  font: 500 10.5px/14px var(--cx-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cx-text-tertiary);
+}
+
+html.codex-skin .cx-section-label > :first-child {
+  flex: 1;
+}
+
+html.codex-skin .cx-section-label > :last-child {
+  letter-spacing: 0;
+}
+
+/* Rows: T3's content stays mounted for its Settle button and accessibility, out of sight. */
+html.codex-skin [data-testid="sidebar-row-card"][data-cx-row] {
+  border-radius: 7px !important;
+}
+
+html.codex-skin [data-testid="sidebar-row-card"][data-cx-row] > div:not(.cx-row) {
+  position: absolute !important;
+  inset: 0;
+  height: auto !important;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+html.codex-skin [data-testid="sidebar-row-card"][data-cx-row] [aria-label="Settle thread"] {
+  visibility: visible;
+  pointer-events: auto;
+  font: 500 11px/1 var(--cx-mono);
+}
+
+html.codex-skin [data-testid="sidebar-row-card"][data-cx-row]:hover .cx-row-time {
+  opacity: 0;
+}
+
+html.codex-skin .cx-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  pointer-events: none;
+}
+
+html.codex-skin .cx-row-l1,
+html.codex-skin .cx-row-l2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+html.codex-skin .cx-row-l2 {
+  gap: 7px;
+}
+
+html.codex-skin .cx-row-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 400 13.5px/18px var(--cx-font);
+  letter-spacing: -0.003em;
+  color: var(--cx-row-text);
+}
+
+html.codex-skin .cx-row-time {
+  flex: none;
+  min-width: 30px;
+  text-align: right;
+  font: 400 11px/16px var(--cx-mono);
+  color: var(--cx-text-tertiary);
+  transition: opacity 120ms ease;
+}
+
+html.codex-skin .cx-row-time[data-status="done"] { color: var(--cx-success); }
+html.codex-skin .cx-row-time:is([data-status="input"], [data-status="woke"]) { color: var(--cx-amber-text); }
+html.codex-skin .cx-row-time[data-status="failed"] { color: var(--cx-danger); }
+
+html.codex-skin .cx-chip {
+  flex: none;
+  width: 18px;
+  border-radius: 3px;
+  text-align: center;
+  font: 600 8.5px/12px var(--cx-mono);
+  letter-spacing: 0.02em;
+  color: var(--cx-text-secondary);
+  background: var(--cx-tint-2);
+}
+
+html.codex-skin .cx-row-branch {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: 400 11px/16px var(--cx-mono);
+  color: var(--cx-text-tertiary);
+}
+
+html.codex-skin .cx-row-end {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 11px/16px var(--cx-mono);
+  color: var(--cx-amber-text);
+}
+
+html.codex-skin .cx-row-end b { font-weight: 400; }
+html.codex-skin .cx-row-end .cx-add { color: var(--cx-success); }
+html.codex-skin .cx-row-end .cx-del { color: var(--cx-danger); }
+
+html.codex-skin .cx-row-end .cx-led {
+  --cx-led-d: 3px;
+  --cx-led-p: 3.5px;
+  width: var(--cx-led-d);
+  height: var(--cx-led-d);
+  margin: 0 calc(var(--cx-led-p) * 2) calc(var(--cx-led-p) * 2) 0;
+  transform: translateY(calc(var(--cx-led-p) * 0));
+  border-radius: 0.5px;
+  animation: cx-led 720ms steps(1, end) infinite;
+}
+
+/* Chip tints, one per project (codex.js picks it from the name). */
+html.codex-skin .cx-chip[data-tone="0"] { background: rgba(108, 70, 230, 0.12); color: #5b35d5; }
+html.codex-skin .cx-chip[data-tone="1"] { background: rgba(230, 150, 0, 0.16); color: #8f5a00; }
+html.codex-skin .cx-chip[data-tone="2"] { background: rgba(22, 163, 74, 0.13); color: #15803d; }
+html.codex-skin .cx-chip[data-tone="3"] { background: rgba(37, 99, 235, 0.12); color: #1d4fc4; }
+html.codex-skin .cx-chip[data-tone="4"] { background: rgba(219, 39, 119, 0.11); color: #be185d; }
+html.codex-skin .cx-chip[data-tone="5"] { background: rgba(8, 145, 178, 0.12); color: #0e7490; }
+html.codex-skin.dark .cx-chip[data-tone="0"] { background: rgba(124, 92, 255, 0.18); color: #b9a6ff; }
+html.codex-skin.dark .cx-chip[data-tone="1"] { background: rgba(255, 176, 32, 0.16); color: #ffc766; }
+html.codex-skin.dark .cx-chip[data-tone="2"] { background: rgba(34, 197, 94, 0.15); color: #86e0a8; }
+html.codex-skin.dark .cx-chip[data-tone="3"] { background: rgba(59, 130, 246, 0.18); color: #9cc2ff; }
+html.codex-skin.dark .cx-chip[data-tone="4"] { background: rgba(236, 72, 153, 0.16); color: #f9a8d4; }
+html.codex-skin.dark .cx-chip[data-tone="5"] { background: rgba(34, 211, 238, 0.14); color: #8be3f2; }
+
+/* Hover and the open thread: raised; the open one also gets a hairline and the amber bar. */
+html.codex-skin [data-testid="sidebar-row-card"][data-cx-row]:hover {
+  background: var(--cx-raised) !important;
+}
+
+html.codex-skin [data-testid="sidebar-row-card"][data-cx-row]:hover .cx-row-title,
+html.codex-skin [data-testid="sidebar-row-card"][aria-current="page"] .cx-row-title {
+  color: var(--cx-ink);
+}
+
+html.codex-skin [data-testid="sidebar-row-card"][aria-current="page"] {
+  background: var(--cx-raised) !important;
+  box-shadow: inset 0 0 0 1px var(--cx-border) !important;
+}
+
+html.codex-skin [data-testid="sidebar-row-card"][aria-current="page"] .cx-row-title {
+  font-weight: 500;
+}
+
+html.codex-skin [data-testid="sidebar-row-card"][aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  background: var(--cx-amber);
+}
+
+/* Rail: project tiles show their two-letter mark in mono, like the design. */
+html.codex-skin .cx-rail-project[data-mono] .cx-rail-avatar {
+  display: none;
+}
+
+html.codex-skin .cx-rail-project[data-mono]::before {
+  content: attr(data-mono);
+  font: 500 11px/1 var(--cx-mono);
+  letter-spacing: 0.03em;
+  color: var(--cx-text-secondary);
+}
+
+html.codex-skin .cx-rail-project[data-mono]:is(:hover, [data-active="true"])::before {
+  color: var(--cx-ink);
+  font-weight: 600;
+}
+
+/* ---------- Pixel field: the thread details card (right block) ----------
+ * T3 draws it as a 20px glass dropdown; Pixel field makes it a flat instrument panel: the
+ * sidebar's surface and hairline, square-ish corners, mono section labels and numbers.
+ */
+html.codex-skin [data-thread-details-card] {
+  border: 0 !important;
+  border-radius: var(--cx-panel-radius) !important;
+  background: var(--cx-sidebar-panel) !important;
+  box-shadow: var(--cx-panel-shadow) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.codex-skin [data-thread-details-card] [data-thread-details-unit] {
+  border-color: var(--cx-border) !important;
+}
+
+html.codex-skin [data-thread-details-card] :is(h2, h3, h4) {
+  font: 500 10.5px/1 var(--cx-mono) !important;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cx-text-tertiary) !important;
+}
+
+html.codex-skin [data-thread-details-card] :is(.tabular-nums, [class*="text-success"], [class*="text-destructive"], [class*="text-emerald"], [class*="text-red"]) {
+  font-family: var(--cx-mono);
+  font-size: 12px;
+}
+
+html.codex-skin [data-thread-details-card] [data-thread-details-block] :is(button, a, [role="button"]):hover {
+  background: var(--cx-tint-1);
+}
+
+/* ---------- Pixel field: messages ---------- */
+
+html.codex-skin [data-user-message-bubble] {
+  border-radius: 12px !important;
+  background: var(--cx-raised) !important;
+  box-shadow: inset 0 0 0 1px var(--cx-border) !important;
+}
+
+/* ---------- Pixel field: a quieter rail ----------
+ * Projects, work and Settings only. T3's Pull requests, Issues and Usage entries stay
+ * reachable from their pages and the command palette.
+ */
+html.codex-skin [data-slot="sidebar-footer"] [data-sidebar="menu-item"]:has(:is([aria-label="Pull requests"], [aria-label="Issues"], [aria-label="Usage"])) {
+  display: none !important;
+}
+
+html.codex-skin .cx-rail-item[hidden] {
+  display: none !important;
+}
+
+/* Project tiles sit in hairline frames, like the instrument's buttons. */
+html.codex-skin .cx-rail-button.cx-rail-project,
+html.codex-skin [data-cx-rail="all-projects"] .cx-rail-button {
+  background: var(--cx-canvas);
+  box-shadow: inset 0 0 0 1px var(--cx-border);
+}
+
+html.codex-skin .cx-rail-button.cx-rail-project:hover,
+html.codex-skin [data-cx-rail="all-projects"] .cx-rail-button:hover {
+  background: var(--cx-raised);
+  box-shadow: inset 0 0 0 1px var(--cx-border-heavy);
+}
+
+html.codex-skin :is(.cx-rail-button.cx-rail-project, [data-cx-rail="all-projects"] .cx-rail-button)[data-active="true"] {
+  background: var(--cx-raised);
+  box-shadow: inset 0 0 0 1px var(--cx-border-heavy);
+}
+
+html.codex-skin [data-cx-rail="all-projects"] .cx-rail-button[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: -8px;
+  top: 10px;
+  bottom: 10px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--cx-amber);
+}
+
+html.codex-skin .cx-rail-separator {
+  background: var(--cx-border) !important;
+}
+
+/* Working shelf: a hairline above it and an amber count, as in the design. */
+html.codex-skin li:has(> [data-testid="sidebar-working-shelf-toggle"]) {
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--cx-border);
+}
+
+html.codex-skin [data-testid="sidebar-working-shelf-toggle"][data-cx-working="true"] {
+  color: var(--cx-text-tertiary) !important;
+}
+
+html.codex-skin [data-testid="sidebar-working-shelf-toggle"] > span:nth-last-child(2),
+html.codex-skin [data-testid="sidebar-working-shelf-toggle"][data-cx-working="true"] .tabular-nums {
+  color: var(--cx-amber-text) !important;
+}
+
+/* Header breadcrumb: a mono project chip instead of the project's logo. */
+html.codex-skin header[data-chat-header] button[data-mono] > img {
+  display: none;
+}
+
+html.codex-skin header[data-chat-header] button[data-mono]::before {
+  content: attr(data-mono);
+  flex: none;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font: 600 9.5px/12px var(--cx-mono);
+  letter-spacing: 0.04em;
+  color: var(--cx-text-secondary);
+  background: var(--cx-tint-2);
+}
+
+html.codex-skin header[data-chat-header] button[data-tone="0"]::before { background: rgba(108, 70, 230, 0.12); color: #5b35d5; }
+html.codex-skin header[data-chat-header] button[data-tone="1"]::before { background: rgba(230, 150, 0, 0.16); color: #8f5a00; }
+html.codex-skin header[data-chat-header] button[data-tone="2"]::before { background: rgba(22, 163, 74, 0.13); color: #15803d; }
+html.codex-skin header[data-chat-header] button[data-tone="3"]::before { background: rgba(37, 99, 235, 0.12); color: #1d4fc4; }
+html.codex-skin header[data-chat-header] button[data-tone="4"]::before { background: rgba(219, 39, 119, 0.11); color: #be185d; }
+html.codex-skin header[data-chat-header] button[data-tone="5"]::before { background: rgba(8, 145, 178, 0.12); color: #0e7490; }
+html.codex-skin.dark header[data-chat-header] button[data-tone="0"]::before { background: rgba(124, 92, 255, 0.18); color: #b9a6ff; }
+html.codex-skin.dark header[data-chat-header] button[data-tone="1"]::before { background: rgba(255, 176, 32, 0.16); color: #ffc766; }
+html.codex-skin.dark header[data-chat-header] button[data-tone="2"]::before { background: rgba(34, 197, 94, 0.15); color: #86e0a8; }
+html.codex-skin.dark header[data-chat-header] button[data-tone="3"]::before { background: rgba(59, 130, 246, 0.18); color: #9cc2ff; }
+html.codex-skin.dark header[data-chat-header] button[data-tone="4"]::before { background: rgba(236, 72, 153, 0.16); color: #f9a8d4; }
+html.codex-skin.dark header[data-chat-header] button[data-tone="5"]::before { background: rgba(34, 211, 238, 0.14); color: #8be3f2; }
+
+
+/* ==========================================================================
+ * Pixel field: the frame, as designed (replaces the Codex "one raised card").
+ *   - the LED field fills the whole window: every layout layer is transparent;
+ *   - a 56px rail of tiles, then the sidebar as its own card: 8px from the rail, 298px wide,
+ *     12px corners on all four sides, a hairline all around, 10px above the window bottom;
+ *   - the conversation sits straight on the field, no card.
+ * ========================================================================== */
+
+html.codex-skin {
+  --cx-rail: 56px;
+  background: var(--cx-canvas) !important;
+}
+
+html.codex-skin body {
+  background: transparent !important;
+}
+
+html.codex-skin [data-slot="sidebar-wrapper"] {
+  --sidebar-width: 306px !important;
+}
+
+html.codex-skin :is(
+  [data-slot="sidebar-wrapper"],
+  [data-slot="sidebar-container"],
+  [data-slot="sidebar-inner"],
+  [data-slot="sidebar-gap"],
+  main[data-slot="sidebar-inset"],
+  main[data-slot="sidebar-inset"] .bg-background,
+  [data-chat-column],
+  [data-workspace-area="conversation"],
+  header[data-chat-header]
+) {
+  background: transparent !important;
+}
+
+html.codex-skin main[data-slot="sidebar-inset"].surface-grain::before,
+html.codex-skin main[data-slot="sidebar-inset"].surface-grain::after {
+  display: none !important;
+}
+
+/* Rail: on the field, no slab and no drawn shadow. */
+html.codex-skin [data-slot="sidebar"] [data-slot="sidebar-footer"] {
+  background: transparent !important;
+  padding-top: 0 !important;
+}
+
+html.codex-skin [data-slot="sidebar"] [data-slot="sidebar-footer"]::before {
+  display: none !important;
+}
+
+html.codex-skin :is([data-cx-rail="all-projects"], .cx-rail-separator) {
+  display: none !important;
+}
+
+/* Collapsing: the card fades instead of sliding under a (now transparent) rail. */
+/* Collapsed: only the threads card goes away; the rail (fixed, in the same container) stays. */
+html.codex-skin [data-sidebar="sidebar"]::before,
+html.codex-skin [data-sidebar="sidebar"] > div:first-child > :is(:nth-child(2), :nth-child(3)) {
+  transition: opacity 160ms ease;
+}
+
+html.codex-skin [data-slot="sidebar"][data-state="collapsed"] [data-sidebar="sidebar"]::before,
+html.codex-skin [data-slot="sidebar"][data-state="collapsed"] [data-sidebar="sidebar"] > div:first-child > :is(:nth-child(2), :nth-child(3)) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The sidebar card. */
+html.codex-skin [data-sidebar="sidebar"]::before {
+  inset: var(--workspace-topbar-height, 52px) 0 10px 8px !important;
+  border: 1px solid var(--cx-border) !important;
+  border-radius: var(--cx-panel-radius) !important;
+  box-shadow: var(--cx-card-shadow) !important;
+  clip-path: none !important;
+}
+
+/* T3 wraps the sidebar in one column: title row, search, list, footer (the rail). The search
+ * and the list move into the card (8px right of its edge); the list stops 10px above the bottom. */
+html.codex-skin [data-sidebar="sidebar"] > div:first-child > :is(:nth-child(2), :nth-child(3)) {
+  margin-left: 8px !important;
+  width: calc(100% - 8px) !important;
+}
+
+html.codex-skin [data-sidebar="sidebar"] > div:first-child > :nth-child(3) {
+  margin-bottom: 10px !important;
+  border-radius: 0 0 var(--cx-panel-radius) var(--cx-panel-radius);
+}
+
+/* Space under the last shelf, inside the card. */
+html.codex-skin [data-sidebar="sidebar"] > div:first-child > :nth-child(3) [data-slot="scroll-area-viewport"] > div {
+  padding-bottom: 2px !important;
+}
+
+/* Search row: 48px, 14px side padding, hairline under it. */
+html.codex-skin [data-sidebar="sidebar"] > div:first-child > :nth-child(2) [data-sidebar="group"] {
+  display: flex;
+  justify-content: center;
+  height: 48px;
+  padding: 0 10px 0 14px !important;
+  border-bottom: 1px solid var(--cx-border);
+}
+
+html.codex-skin [data-sidebar="sidebar"] div:has(> span > [aria-label="Search threads"]) {
+  gap: 10px !important;
+  padding: 0 !important;
+}
+
+html.codex-skin [data-sidebar="sidebar"] input[aria-label="Search threads"] {
+  font: 400 13.5px/20px var(--cx-font) !important;
+}
+
+/* The conversation: no card, straight on the field. */
+html.codex-skin [data-chat-column-maximized-away] > header[data-chat-header] + div,
+html.codex-skin [data-slot="sidebar"][data-state="collapsed"] ~ main [data-chat-column-maximized-away] > header[data-chat-header] + div {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+  background: transparent !important;
+}
+
+/* Non-chat pages (settings, PRs) keep a surface: their own card, rounded all round. */
+html.codex-skin main[data-slot="sidebar-inset"]:not(:has([data-chat-column-maximized-away])) > div {
+  margin: var(--workspace-topbar-height, 52px) 10px 10px 8px !important;
+  border: 1px solid var(--cx-border) !important;
+  border-radius: var(--cx-panel-radius) !important;
+  clip-path: none !important;
+  box-shadow: var(--cx-card-shadow) !important;
+  background: var(--cx-sidebar-panel) !important;
+}
+
+/* Type, as designed: 13.5 header, 14.5/24 messages and composer. */
+html.codex-skin header[data-chat-header] :is(nav, li, button, span) {
+  font-size: 13.5px !important;
+}
+
+html.codex-skin .chat-markdown {
+  font-size: 14.5px !important;
+  line-height: 24px !important;
+  color: var(--cx-row-text);
+}
+
+html.codex-skin .chat-markdown :is(p, li) {
+  font-size: inherit !important;
+  line-height: inherit !important;
+}
+
+html.codex-skin [data-user-message-bubble] {
+  font-size: 14.5px !important;
+  line-height: 23px !important;
+  padding: 12px 16px !important;
+}
+
+html.codex-skin .composer-tiptap,
+html.codex-skin .composer-tiptap * {
+  font-family: var(--cx-font) !important;
+  font-size: 14.5px !important;
+  line-height: 22px !important;
+}
+
+/* Rail column: 56px, 36px tiles 8px apart, the first tile level with the sidebar card's top. */
+html.codex-skin [data-slot="sidebar"] [data-slot="sidebar-footer"] {
+  width: var(--cx-rail) !important;
+  padding: 0 10px 12px !important;
+}
+
+html.codex-skin [data-slot="sidebar"] [data-slot="sidebar-footer"] [data-sidebar="menu"] {
+  gap: 8px !important;
+}
+
+html.codex-skin [data-slot="sidebar"] [data-slot="sidebar-footer"] .cx-rail-projects {
+  gap: 8px !important;
+}
+
+html.codex-skin .cx-rail-scroll {
+  gap: 8px !important;
+  margin: 0 -10px !important;
+  padding: 0 10px !important;
+}
+
+/* Send / stop: an 8px-radius square filled with ink, as designed. */
+html.codex-skin [data-chat-composer-form] button[type="submit"] {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 8px !important;
+  background: var(--cx-ink) !important;
+  color: var(--cx-ink-inverse) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+/* A submit button with a text label (the pending-question drawer's "Next" / "Submit") is not the
+ * icon Send square: it sizes to its label. T3 puts an <svg> in the icon button and bare text in
+ * the labelled one. */
+html.codex-skin [data-chat-composer-form] button[type="submit"]:not(:has(svg)) {
+  width: auto !important;
+  min-width: 30px !important;
+  padding: 0 12px !important;
+  white-space: nowrap;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 1 !important;
+}
+
+html.codex-skin [data-chat-composer-form] button[type="submit"]:disabled {
+  background: var(--cx-tint-3) !important;
+  color: var(--cx-text-tertiary) !important;
+}
+
+html.codex-skin .cx-rail-group {
+  gap: 8px !important;
+}
+
+/* Project icons as T3 draws them (favicon or coloured mark): centred in the rail tile at 20px,
+ * and 14px in the row chip, in place of the two-letter mark. */
+html.codex-skin .cx-rail-button.cx-rail-project .cx-rail-avatar {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+
+html.codex-skin .cx-rail-button.cx-rail-project .cx-rail-avatar > * {
+  width: 20px !important;
+  height: 20px !important;
+}
+
+html.codex-skin .cx-chip[data-image] {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin: 0 2px;
+  overflow: hidden;
+  background: none !important;
+}
+
+html.codex-skin .cx-chip[data-image] > * {
+  width: 14px !important;
+  height: 14px !important;
+  font-size: 7px !important;
+}
+
+
+/* ---------- Pixel field: title bar ----------
+ * T3 pins the sidebar toggle at --workspace-controls-left (after the macOS traffic lights in the
+ * app, 12px in a browser). The wordmark follows it, 40px further, instead of sitting under the
+ * lights; the rail and the sidebar card start below the bar.
+ */
+html.codex-skin [data-sidebar="sidebar"] > div:first-child > div:first-child > div.z-10 {
+  padding-left: max(0px, calc(var(--workspace-controls-left, 12px) + 40px - var(--cx-rail))) !important;
+}
+
+html.codex-skin [data-sidebar="sidebar"] a[aria-label="T3 Code home"] {
+  margin-left: 0 !important;
+}
+
+/* ---------- Pixel field: Settle on hover ----------
+ * T3's Settle button appears at the end of the title line: the title makes room for it and the
+ * button gets a solid pill, so text never runs under it.
+ */
+/* Settle sits above the title's end on hover, over a short fade of the row colour; the title
+ * keeps its width (no reserved space, no re-truncation). Focus alone changes nothing. */
+html.codex-skin [data-testid="sidebar-row-card"][data-cx-row]:hover .cx-row-time {
+  visibility: hidden;
+}
+
+html.codex-skin [data-testid="sidebar-row-card"][data-cx-row] [aria-label="Settle thread"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -2px;
+  bottom: -2px;
+  right: 100%;
+  width: 28px;
+  background: linear-gradient(90deg, transparent, var(--cx-raised));
+  pointer-events: none;
+}
+
+html.codex-skin [data-testid="sidebar-row-card"][data-cx-row] [aria-label="Settle thread"] {
+  position: relative;
+  z-index: 3;
+}
+
+html.codex-skin [data-testid="sidebar-row-card"][data-cx-row] [aria-label="Settle thread"] {
+  height: 20px;
+  padding: 0 7px !important;
+  border-radius: 5px !important;
+  background: var(--cx-raised) !important;
+  box-shadow: inset 0 0 0 1px var(--cx-border-heavy) !important;
+  color: var(--cx-text-secondary) !important;
+  font: 500 10.5px/1 var(--cx-mono) !important;
+  letter-spacing: 0.04em;
+}
+
+html.codex-skin [data-testid="sidebar-row-card"][data-cx-row] [aria-label="Settle thread"]:hover {
+  color: var(--cx-ink) !important;
+}
+
+/* ---------- Pixel field: rail marks ----------
+ * One amber bar for the open project, flush with the window edge and centred on the tile; the
+ * working badge stays amber whether the tile is open, hovered or idle.
+ */
+html.codex-skin .cx-rail-button.cx-rail-project::after,
+html.codex-skin [data-cx-rail="all-projects"] > .cx-rail-button::after {
+  content: none !important;
+}
+
+html.codex-skin .cx-rail-button.cx-rail-project[data-active="true"]::after {
+  content: "" !important;
+  position: absolute;
+  left: -10px !important;
+  top: 50% !important;
+  bottom: auto !important;
+  width: 3px !important;
+  height: 16px !important;
+  margin-top: -8px;
+  border-radius: 0 2px 2px 0 !important;
+  background: var(--cx-amber) !important;
+}
+
+html.codex-skin .cx-rail-project .cx-rail-project-badge,
+html.codex-skin .cx-rail-project:is(:hover, [data-active="true"]) .cx-rail-project-badge {
+  right: -4px;
+  bottom: -4px;
+  min-width: 15px;
+  width: auto;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--cx-amber) !important;
+  box-shadow: 0 0 0 2px var(--cx-canvas);
+}
+
+html.codex-skin .cx-rail-project .cx-rail-project-count {
+  color: var(--cx-on-amber) !important;
+  font: 600 9px/15px var(--cx-mono) !important;
+}
+
+/* ---------- Pixel field: working rows ----------
+ * Besides the LED loop and the elapsed time, a running thread carries an amber LED marquee
+ * along its bottom edge: a dotted line whose lit window steps across.
+ */
+@keyframes cx-marquee {
+  from { -webkit-mask-position: -40% 0; mask-position: -40% 0; }
+  to { -webkit-mask-position: 140% 0; mask-position: 140% 0; }
+}
+
+html.codex-skin .cx-row[data-busy]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 2px;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--cx-amber) 0 2px, transparent 2px 4px);
+  -webkit-mask: linear-gradient(90deg, transparent, #000 40%, #000 60%, transparent) no-repeat;
+  mask: linear-gradient(90deg, transparent, #000 40%, #000 60%, transparent) no-repeat;
+  -webkit-mask-size: 40% 100%;
+  mask-size: 40% 100%;
+  animation: cx-marquee 1.8s steps(24, end) infinite;
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.codex-skin .cx-row[data-busy]::after {
+    animation: none;
+    -webkit-mask: none;
+    mask: none;
+    opacity: 0.4;
+  }
+}
+
+/* ---------- Pixel field: the rail menu ---------- */
+html.codex-skin [data-cx-rail="more"] {
+  margin-bottom: 4px;
+}
+
+html.codex-skin [data-cx-rail="more"] .cx-rail-button {
+  color: var(--cx-text-secondary);
+}
+
+html.codex-skin .cx-more-menu {
+  width: 232px;
+  transform-origin: left top;
+}
+
+/* Search field: flat in every state, as designed; no focus box hugging the icon. Focus shows as
+ * a brighter placeholder and caret only. */
+html.codex-skin [data-sidebar="sidebar"] div:has(> span > [aria-label="Search threads"]),
+html.codex-skin [data-sidebar="sidebar"] div:has(> span > [aria-label="Search threads"]):focus-within,
+html.codex-skin [data-sidebar="sidebar"] div:has(> [data-slot="input-control"] input[aria-label="Search threads"]):focus-within {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+html.codex-skin [data-sidebar="sidebar"] [data-slot="input-control"]:has(input[aria-label="Search threads"]) {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html.codex-skin [data-sidebar="sidebar"] input[aria-label="Search threads"]:focus::placeholder {
+  color: var(--cx-text-secondary);
+}
+
+/* Pinned and other projects run as one column, as designed: no divider line between them
+ * (dragging still shows where a tile lands). */
+html.codex-skin .cx-rail-projects:not([data-dragging]) .cx-rail-pin-divider {
+  display: none !important;
+}
+
+/* Collapsed: the old Codex rule faded `[data-sidebar] > div:first-child`, which in T3's current
+ * markup is the whole column (title row, search, list and the rail). Keep the column; fade only
+ * the title row's wordmark (the card and list fade above). */
+html.codex-skin [data-slot="sidebar"][data-state="collapsed"] [data-sidebar="sidebar"] > div:first-child {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+
+html.codex-skin [data-slot="sidebar"][data-state="collapsed"] [data-sidebar="sidebar"] > div:first-child > div:first-child {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---------- Pixel field: cards are solid ----------
+ * The field shows only where nothing sits: message bubbles, the composer, menus, dropdowns and
+ * code blocks are opaque surfaces.
+ */
+html.codex-skin [data-timeline-row-kind] [data-user-message-bubble],
+html.codex-skin [data-message-role="user"] [data-user-message-bubble].bg-message {
+  background: var(--cx-raised) !important;
+}
+
+/* Both the host and the outer composer-surface backdrop wrap the narrower top drawer: a fill on
+ * either paints dark wings beside it. The composer surface and the drawer each carry their own fill. */
+html.codex-skin [data-chat-composer-form] [class*="composer-surface"]::before {
+  display: none !important;
+}
+
+html.codex-skin [data-slot="composer-host"] {
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.codex-skin :is(.dropdown-glass, [data-slot="menu-popup"], [data-slot="popover-popup"], [data-slot="select-popup"], [data-slot="combobox-popup"], .cx-menu) {
+  background: var(--cx-popover) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.codex-skin .chat-markdown :is(pre, .chat-markdown-codeblock) {
+  background: var(--cx-inset) !important;
+}
+
+/* Busy rows: the time lane is empty, so it takes no room and the title runs to the edge. */
+html.codex-skin .cx-row-time:empty {
+  display: none;
+}
+
+/* Waiting on subthreads: active, at a slower beat. */
+html.codex-skin .cx-row[data-busy="waiting"] .cx-row-end .cx-led {
+  animation-duration: 1440ms;
+}
+
+html.codex-skin .cx-row[data-busy="waiting"]::after {
+  animation-duration: 3.6s;
+  opacity: 0.6;
 }

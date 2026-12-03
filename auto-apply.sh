@@ -73,6 +73,9 @@ if ! "$here/apply.sh" "$app"; then
   exit 0  # non-zero makes the applet show an error dialog
 fi
 
+# The agent's code may have changed with the skin (git pull): run the new one.
+launchctl kickstart -k "gui/$(id -u)/dev.t3-codex-skin.agent" >/dev/null 2>&1
+
 t3_running || exit 0
 if [ "$requested" = 1 ]; then
   restart_t3

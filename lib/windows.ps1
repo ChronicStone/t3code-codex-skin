@@ -114,15 +114,23 @@ function Test-SkinCurrent {
   }
 }
 
-# The updater agent behind the skin's rail button (lib/agent.mjs, port 47391). Starts it hidden
+# The updater agent behind the skin's rail button (lib/agent.mjs). Starts it hidden
 # unless it already answers.
-$script:AgentPort = 47391
+$script:AgentPorts = @(47391, 46127, 48213)  # AGENT_PORTS in lib/skin-config.mjs
 function Test-SkinAgent {
-  $client = New-Object System.Net.Sockets.TcpClient
-  try {
-    $wait = $client.BeginConnect('127.0.0.1', $script:AgentPort, $null, $null)
-    return ($wait.AsyncWaitHandle.WaitOne(500) -and $client.Connected)
-  } catch { return $false } finally { $client.Close() }
+  $tokenFile = Join-Path $script:SkinRoot '.agent-token'
+  if (-not (Test-Path $tokenFile)) { return $false }
+  # Same as agentId in lib/skin-config.mjs.
+  $bytes = [System.Text.Encoding]::UTF8.GetBytes((Get-Content $tokenFile -Raw).Trim())
+  $hash = [System.Security.Cryptography.SHA256]::Create().ComputeHash($bytes)
+  $id = ([System.BitConverter]::ToString($hash) -replace '-', '').ToLower().Substring(0, 32)
+  foreach ($port in $script:AgentPorts) {
+    try {
+      $response = Invoke-WebRequest -UseBasicParsing -TimeoutSec 2 -Uri "http://127.0.0.1:$port/ping?id=$id"
+      if ($response.StatusCode -eq 204) { return $true }
+    } catch {}
+  }
+  return $false
 }
 
 function Start-SkinAgent {

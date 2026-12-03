@@ -6,12 +6,27 @@
 
   // One-time: follow the macOS appearance. Runs before T3's runtime reads the setting;
   // picking Light or Dark in Settings > Appearance afterwards sticks.
-  const FOLLOW_SYSTEM_KEY = "codex-skin:follow-system:v1";
-  try {
-    if (!localStorage.getItem(FOLLOW_SYSTEM_KEY)) {
-      localStorage.setItem("t3code:theme-appearance-mode", "system");
-      localStorage.setItem(FOLLOW_SYSTEM_KEY, "1");
+  // Pixel field picks the appearance itself, never macOS: dark unless chosen otherwise from the
+  // rail menu. Written before T3's runtime reads its setting; switched live with a storage event.
+  const APPEARANCE_KEY = "codex-skin:appearance";
+  const T3_APPEARANCE_KEY = "t3code:theme-appearance-mode";
+  const skinAppearance = () => {
+    try {
+      return localStorage.getItem(APPEARANCE_KEY) === "light" ? "light" : "dark";
+    } catch {
+      return "dark";
     }
+  };
+  const setAppearance = (mode) => {
+    try {
+      const old = localStorage.getItem(T3_APPEARANCE_KEY);
+      localStorage.setItem(APPEARANCE_KEY, mode);
+      localStorage.setItem(T3_APPEARANCE_KEY, mode);
+      window.dispatchEvent(new StorageEvent("storage", { key: T3_APPEARANCE_KEY, oldValue: old, newValue: mode, storageArea: localStorage }));
+    } catch {}
+  };
+  try {
+    localStorage.setItem(T3_APPEARANCE_KEY, skinAppearance());
   } catch {}
 
   const setEnabled = (enabled) => {
@@ -134,8 +149,8 @@
 
   // Route shortcuts.
   const ROUTE_ITEMS = [
-    { key: "scheduled", label: "Scheduled tasks", path: "/settings/scheduled-tasks", order: 10 },
-    { key: "archived", label: "Archived threads", path: "/settings/archived", order: 11 },
+    // Pixel field keeps the rail to projects, work and Settings: scheduled tasks and archived
+    // threads stay one click away in Settings.
   ];
 
   const ensureRouteItems = (menu) => {
@@ -164,46 +179,19 @@
     return el;
   };
 
+  const rowProjectNameEl = (row) =>
+    row.querySelector("span.truncate.font-normal.text-secondary-label") ??
+    row.querySelector(":scope > div:not(.sr-only) > div:first-child > .text-secondary-label");
+
   const projectsFromRows = () => {
     const projects = new Map();
     for (const card of document.querySelectorAll('[data-testid="sidebar-row-card"]')) {
-      const line1 = card.querySelector(":scope > div:not(.sr-only) > div:first-child");
-      const nameEl = line1?.querySelector(":scope > .text-secondary-label");
+      const nameEl = rowProjectNameEl(card);
       const name = nameEl?.textContent.trim();
       if (!name) continue;
       if (!projects.has(name)) projects.set(name, { avatar: avatarBefore(nameEl)?.outerHTML ?? ICONS.folder });
     }
     return projects;
-  };
-
-  const currentProjectFilter = () => {
-    const trigger = document.querySelector('[aria-label^="Filter threads by project"]');
-    const label = trigger?.getAttribute("aria-label") ?? "";
-    const match = label.match(/^Filter threads by project: (.+)$/);
-    return match ? match[1] : null;
-  };
-
-  let filtering = false;
-  const selectProjectFilter = async (name) => {
-    const trigger = document.querySelector('[aria-label^="Filter threads by project"]');
-    if (!trigger || filtering) return;
-    filtering = true;
-    root.classList.add("cx-probing");
-    try {
-      trigger.click();
-      let option = null;
-      for (let i = 0; i < 20 && !option; i++) {
-        await new Promise((r) => requestAnimationFrame(r));
-        option = [...document.querySelectorAll('[role="option"]')].find(
-          (el) => (el.querySelector(".truncate") ?? el).textContent.trim() === name,
-        );
-      }
-      if (option) option.click();
-      else document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    } finally {
-      setTimeout(() => root.classList.remove("cx-probing"), 150);
-      filtering = false;
-    }
   };
 
   const waitFor = async (find, frames = 20) => {
@@ -215,13 +203,86 @@
     return find();
   };
 
-  // Row aria-labels read "title, status, project"; the card's first line also shows the project.
+  const ALL_PROJECTS = Symbol("all-projects");
+
+  const projectTrigger = () =>
+    document.querySelector(
+      '[data-sidebar="sidebar"] [data-slot="combobox-trigger"], [aria-label^="Filter threads by project"], [data-sidebar="sidebar"] button[aria-label="Projects"], [data-sidebar="sidebar"] button[aria-label^="Projects: "]',
+    );
+
+  const projectPickerPopup = () =>
+    document.querySelector('[data-slot="combobox-popup"]:has([aria-multiselectable="true"])');
+
+  const closePicker = async (trigger) => {
+    const popup = projectPickerPopup();
+    if (!popup) return;
+    // Escape goes to the picker itself (focus may be elsewhere when the window is in the
+    // background); if it stays open, the trigger toggles it shut.
+    (popup.querySelector("input") ?? popup).dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+    if (!(await waitFor(() => !projectPickerPopup(), 10)) && trigger) {
+      trigger.click();
+      await waitFor(() => !projectPickerPopup(), 10);
+    }
+  };
+
+  // In T3's project picker, real project rows carry aria-selected and a settings button;
+  // "All projects" carries aria-selected without one; "Add project" has neither.
+  const pickerOption = (name) => {
+    const popup = projectPickerPopup();
+    if (!popup) return null;
+    for (const option of popup.querySelectorAll('[role="option"][aria-selected]')) {
+      const isAll = !option.querySelector("button[title]");
+      if (name === ALL_PROJECTS) {
+        if (isAll) return option;
+        continue;
+      }
+      if (isAll) continue;
+      const content = option.querySelector('[data-slot="combobox-item-content"]') ?? option;
+      const label = (content.querySelector(".truncate") ?? content).textContent.trim();
+      if (label === name) return option;
+    }
+    return null;
+  };
+
+  const currentProjectFilter = () => {
+    const label = projectTrigger()?.getAttribute("aria-label") ?? "";
+    const match = label.match(/^[^:：]+[:：]\s*(.+)$/);
+    return match ? match[1] : null;
+  };
+
+  let filtering = false;
+  let harvesting = false;
+  const selectProjectFilter = async (name) => {
+    if (filtering) return;
+    if (harvesting) await waitFor(() => !harvesting, 30);
+    const trigger = projectTrigger();
+    if (!trigger || filtering) return;
+    filtering = true;
+    root.classList.add("cx-probing");
+    try {
+      if (projectPickerPopup()?.querySelector("input")?.value.trim()) await closePicker(trigger);
+      if (!projectPickerPopup()) trigger.click();
+      const option = await waitFor(() => pickerOption(name));
+      captureCatalog();
+      if (option) option.click();
+      else await closePicker(trigger);
+    } finally {
+      setTimeout(() => root.classList.remove("cx-probing"), 150);
+      filtering = false;
+    }
+  };
+
+  // Row aria-labels read "title, status, project"; cards also show the project name directly.
   const rowProject = (row) => {
+    const direct = rowProjectNameEl(row)?.textContent.trim();
+    if (direct) return direct;
     const label = row.getAttribute("aria-label") ?? "";
-    for (const name of [...knownProjects.keys(), ...catalog.projects.map((project) => project.name)]) {
+    for (const name of [...knownProjects.keys(), ...catalog.projects.map((project) => project.name), ...storeProjectNames]) {
       if (label === name || label.endsWith(`, ${name}`)) return name;
     }
-    return row.querySelector(":scope > div:not(.sr-only) > div:first-child > .text-secondary-label")?.textContent.trim() ?? null;
+    return null;
   };
   const rowKey = (row) => row.closest("[data-thread-item]")?.getAttribute("data-thread-item") ?? null;
   const focusedRow = () => document.querySelector('[data-testid^="sidebar-row-"][aria-current="page"]');
@@ -316,14 +377,16 @@
       const inProject = focused !== null && rowProject(focused) === name;
       if (currentProjectFilter() === name) {
         if (collapsed) return;
-        if (inProject) return selectProjectFilter("All projects");
+        if (inProject) return selectProjectFilter(ALL_PROJECTS);
       } else {
         await selectProjectFilter(name);
         await waitFor(() => currentProjectFilter() === name);
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       }
       if (inProject) return;
-      const rows = [...document.querySelectorAll('[data-testid="sidebar-row-card"]')].filter((row) => rowProject(row) === name);
+      const rows = [...document.querySelectorAll('[data-testid="sidebar-row-card"], [data-testid="sidebar-row-folder"]')].filter(
+        (row) => rowProject(row) === name,
+      );
       const last = lastThreadByProject.get(name);
       const target = rows.find((row) => rowKey(row) === last) ?? rows[0];
       if (target) target.click();
@@ -355,8 +418,17 @@
     t.pendingSubagentRequest !== "approval" &&
     t.pendingSubagentRequest !== "user_input" &&
     !((t.pendingGuestMessageCount ?? 0) > 0) &&
-    !(t.runtime?.status === "running" && t.blockedOnThreadWait === true) &&
     WORKING_RUNTIME.has(t.runtime?.status);
+
+  // Active in the Pixel field sense: running itself, or waiting on work it started (a running
+  // subthread or pending background tasks). T3 labels the latter "Waiting"; it is still active.
+  const waitingOnWork = (t, busyParents) =>
+    !t.archivedAt && !threadWorking(t) && (busyParents.has(t.id) || (t.pendingBackgroundTasks?.length ?? 0) > 0);
+  const busyParentIds = (threads) => {
+    const ids = new Set();
+    for (const t of threads) if (threadWorking(t) && t.lineage?.parentThreadId) ids.add(t.lineage.parentThreadId);
+    return ids;
+  };
 
   const reactFiber = (el) => {
     const key = el && Object.keys(el).find((k) => k.startsWith("__reactFiber$"));
@@ -431,8 +503,9 @@
       migrateRailNames(data.projects, labels);
       const titles = new Map(data.projects.map((p, i) => [`${p.environmentId}:${p.id}`, labels[i]]));
       const started = (t) => Date.parse(t.latestRun?.startedAt ?? t.latestRun?.requestedAt ?? t.updatedAt) || 0;
+      const busyParents = busyParentIds(data.threads);
       working = data.threads
-        .filter(threadWorking)
+        .filter((t) => threadWorking(t) || waitingOnWork(t, busyParents))
         .sort((a, b) => started(a) - started(b))
         .map((t) => ({
           project: titles.get(`${t.environmentId}:${t.projectId}`) ?? null,
@@ -482,30 +555,29 @@
     } catch {}
   };
 
-  const CATALOG_KEY = "codex-skin:project-catalog:v1";
+  const CATALOG_KEY = "codex-skin:project-catalog:v2";
   let catalog = readJSON(CATALOG_KEY, { at: 0, projects: [] });
-
-  const projectTrigger = () => document.querySelector('[aria-label^="Filter threads by project"]');
 
   // The open picker's projects, or null unless it is the unfiltered project picker.
   const readPicker = () => {
-    const popup = document.querySelector('[data-slot="combobox-popup"]');
+    const popup = projectPickerPopup();
     if (!popup || popup.querySelector("input")?.value.trim()) return null;
     const projects = [];
-    let isProjectPicker = false;
-    for (const option of popup.querySelectorAll('[role="option"]')) {
+    let hasAllOption = false;
+    for (const option of popup.querySelectorAll('[role="option"][aria-selected]')) {
       const content = option.querySelector('[data-slot="combobox-item-content"]');
       const nameEl = content?.querySelector(".truncate");
       const name = (nameEl ?? content)?.textContent.trim();
       if (!name) continue;
-      if (name === "All projects") {
-        isProjectPicker = true;
+      if (!option.querySelector("button[title]")) {
+        hasAllOption = true;
         continue;
       }
-      const avatar = content.firstElementChild;
+      let avatar = content.firstElementChild;
+      if (avatar?.matches("span.relative")) avatar = avatar.querySelector(":scope > :not(img.hidden)") ?? avatar.firstElementChild;
       projects.push({ name, avatar: avatar && avatar !== nameEl ? avatar.outerHTML : ICONS.folder });
     }
-    return isProjectPicker && projects.length > 0 ? projects : null;
+    return hasAllOption && projects.length > 0 ? projects : null;
   };
 
   const sameCatalog = (a, b) =>
@@ -531,7 +603,6 @@
 
   // Opens the picker out of sight to read it, then puts focus back where it was (usually the
   // composer). Skipped while typing or while any popup, menu or dialog is open.
-  let harvesting = false;
   let lastHarvest = 0;
   const harvestCatalog = async () => {
     const trigger = projectTrigger();
@@ -545,16 +616,7 @@
     try {
       trigger.click();
       await waitFor(captureCatalog);
-      // Escape goes to the picker itself (focus may be elsewhere when the window is in the
-      // background); if it stays open, the trigger toggles it shut.
-      const popup = () => document.querySelector('[data-slot="combobox-popup"]');
-      (popup()?.querySelector("input") ?? popup() ?? document.activeElement)?.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-      );
-      if (!(await waitFor(() => !popup(), 10))) {
-        trigger.click();
-        await waitFor(() => !popup(), 10);
-      }
+      await closePicker(trigger);
       if (previous instanceof HTMLElement && previous !== document.body && previous.isConnected) {
         previous.focus({ preventScroll: true });
       } else if (document.activeElement === trigger) {
@@ -661,6 +723,22 @@
   // Every spinner turns in step: a spinner shown later starts at the shared phase, not at 0°.
   const SPIN_MS = 900;
   const syncSpin = (el) => el.style.setProperty("--cx-spin-delay", `${-Math.round(performance.now() % SPIN_MS)}ms`);
+
+  // Two-letter project mark, like T3's: first and last word ("tars-studio" -> TS), or the first
+  // two letters of a single word ("tars" -> TA).
+  const monogram = (name = "") => {
+    const words = name.split(/[\s\-_./]+/).filter(Boolean);
+    if (!words.length) return "··";
+    const first = words[0];
+    const last = words[words.length - 1];
+    return (words.length > 1 ? first[0] + last[0] : first.slice(0, 2)).toUpperCase();
+  };
+  // One of six chip tints per project, stable across sessions.
+  const chipTone = (key = "") => {
+    let h = 0;
+    for (const c of key) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0;
+    return String(Math.abs(h) % 6);
+  };
 
   const projectButton = (name) => {
     const button = document.createElement("button");
@@ -788,7 +866,7 @@
     const all = ensureItem(menu, "all-projects", () => {
       const li = railItem("all-projects", "All projects", 21);
       li.firstChild.innerHTML = ICONS.allProjects;
-      li.firstChild.addEventListener("click", () => selectProjectFilter("All projects"));
+      li.firstChild.addEventListener("click", () => selectProjectFilter(ALL_PROJECTS));
       li.firstChild.addEventListener("contextmenu", (event) => {
         event.preventDefault();
         openAllProjectsMenu(li.firstChild);
@@ -847,18 +925,16 @@
 
   // Project settings live behind the gear on each row of T3's project picker.
   const openProjectSettings = async (name) => {
+    if (harvesting) await waitFor(() => !harvesting, 30);
     const trigger = projectTrigger();
     if (!trigger) return;
     root.classList.add("cx-probing");
     try {
-      trigger.click();
-      const gear = await waitFor(() =>
-        [...document.querySelectorAll('[data-slot="combobox-popup"] button[title]')].find(
-          (button) => button.getAttribute("title") === `Project settings for ${name}`,
-        ),
-      );
+      if (projectPickerPopup()?.querySelector("input")?.value.trim()) await closePicker(trigger);
+      if (!projectPickerPopup()) trigger.click();
+      const gear = await waitFor(() => pickerOption(name)?.querySelector("button[title]") ?? null);
       if (gear) gear.click();
-      else document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      else await closePicker(trigger);
     } finally {
       setTimeout(() => root.classList.remove("cx-probing"), 150);
     }
@@ -1330,8 +1406,20 @@
   const CHANGELOG_URL = "https://github.com/ChronicStone/t3code-codex-skin/blob/main/CHANGELOG.md";
   const NEWS_SHOWN = 4;
 
+  // The agent takes the first free port of its list (another app may hold one): find it by its id.
+  const findAgent = async () => {
+    for (const port of skinConfig.agent.ports) {
+      try {
+        const response = await fetch(`http://127.0.0.1:${port}/ping?id=${skinConfig.agent.id}`, { signal: AbortSignal.timeout(2000) });
+        if (response.status === 204) return port;
+      } catch {}
+    }
+    throw new TypeError("agent not found");
+  };
+
   const agentFetch = async (path, init = {}) => {
-    const response = await fetch(`http://127.0.0.1:${skinConfig.agent.port}${path}`, {
+    const port = await findAgent();
+    const response = await fetch(`http://127.0.0.1:${port}${path}`, {
       ...init,
       headers: { ...init.headers, "x-codex-skin-token": skinConfig.agent.token },
       signal: AbortSignal.timeout(path.startsWith("/update") ? 120_000 : 30_000),
@@ -1468,14 +1556,56 @@
         openSkinMenu(anchor);
       },
     });
-    openMenu(anchor, "Codex skin", entries, "cx-skin-menu");
+    openMenu(anchor, "Pixel field", entries, "cx-skin-menu");
     anchor.setAttribute("aria-expanded", "true");
+  };
+
+  // One button at the top of the rail for everything the rail no longer shows: appearance, T3's
+  // own pages (Pull requests, Issues, Usage, Scheduled tasks, Archived threads) and the skin menu.
+  const MORE_ICONS = {
+    more: icon('<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>'),
+    sun: icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    moon: icon('<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'),
+    prs: icon('<circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V9a3 3 0 0 0-3-3h-4"/><path d="m13 4-2 2 2 2"/>'),
+    issues: icon('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="1.5"/>'),
+    usage: icon('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+  };
+  const clickT3Item = (label) => document.querySelector(`[data-slot="sidebar-footer"] [aria-label="${label}"]`)?.click();
+  const openMoreMenu = (anchor) => {
+    const dark = root.classList.contains("dark");
+    openMenu(
+      anchor,
+      "Pixel field",
+      [
+        { icon: dark ? MORE_ICONS.sun : MORE_ICONS.moon, label: dark ? "Light mode" : "Dark mode", action: () => setAppearance(dark ? "light" : "dark") },
+        "separator",
+        { icon: MORE_ICONS.prs, label: "Pull requests", action: () => clickT3Item("Pull requests") },
+        { icon: MORE_ICONS.issues, label: "Issues", action: () => clickT3Item("Issues") },
+        { icon: MORE_ICONS.usage, label: "Usage", action: () => clickT3Item("Usage") },
+        { icon: ICONS.scheduled, label: "Scheduled tasks", action: () => navigate("/settings/scheduled-tasks") },
+        { icon: ICONS.archived, label: "Archived threads", action: () => navigate("/settings/archived") },
+        ...(skinConfig ? ["separator", { icon: ICONS.palette, label: skinPending() ? "Skin update ready" : "Skin version & updates", action: () => setTimeout(() => openSkinMenu(anchor), 0) }] : []),
+      ],
+      "cx-more-menu",
+    );
+    anchor.setAttribute("aria-expanded", "true");
+  };
+  const ensureMoreMenu = (menu) => {
+    ensureItem(menu, "more", () => {
+      const el = railItem("more", "More", 1);
+      el.firstChild.innerHTML = MORE_ICONS.more;
+      el.firstChild.addEventListener("click", () => {
+        if (menuEl?.classList.contains("cx-more-menu")) return closeMenu(true);
+        openMoreMenu(el.firstChild);
+      });
+      return el;
+    });
   };
 
   const ensureSkinButton = (menu) => {
     if (!skinConfig) return;
     const li = ensureItem(menu, "skin", () => {
-      const el = railItem("skin", "Codex skin", 97);
+      const el = railItem("skin", "Pixel field", 97);
       el.firstChild.innerHTML = ICONS.palette;
       el.firstChild.addEventListener("click", () => {
         if (menuEl?.classList.contains("cx-skin-menu")) return closeMenu(true);
@@ -1488,8 +1618,22 @@
       return el;
     });
     const pending = skinPending();
+    // Out of the way unless there is something to do; right-click Settings opens it any time.
+    if (li.hidden !== !pending) li.hidden = !pending;
+    const settings = menu.querySelector('[aria-label="Settings"]');
+    if (settings && !settings.dataset.cxSkinMenu) {
+      settings.dataset.cxSkinMenu = "true";
+      settings.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        if (menuEl?.classList.contains("cx-skin-menu")) return closeMenu(true);
+        openSkinMenu(settings);
+        if (Date.now() - skinUpdate.checkedAt > 60_000) checkSkin().then(() => {
+          if (menuEl?.classList.contains("cx-skin-menu")) openSkinMenu(settings);
+        });
+      });
+    }
     setAttrIfChanged(li.firstChild, "data-attention", pending ? "true" : null);
-    const label = pending === "update" ? "Codex skin · update available" : pending === "apply" ? "Codex skin · restart to apply" : "Codex skin";
+    const label = pending === "update" ? "Pixel field · update available" : pending === "apply" ? "Pixel field · restart to apply" : "Pixel field";
     setAttrIfChanged(li.firstChild, "data-tip", label);
     setAttrIfChanged(li.firstChild, "aria-label", label);
   };
@@ -1515,6 +1659,7 @@
     ensureProjects(menu);
     ensureWorkingBadge(menu);
     ensureSkinButton(menu);
+    ensureMoreMenu(menu);
     ensureWorkingShelf();
     rememberFocusedThread();
     maybeHarvest();
@@ -1588,6 +1733,7 @@
   const ensureStopSteer = () => {
     const label = skinConfig && /Mac/.test(navigator.platform) ? pendingSteer() : null;
     if (!label) {
+      stopSteerButton?.parentElement?.removeAttribute("data-cx-steer");
       stopSteerButton?.remove();
       return;
     }
@@ -1603,7 +1749,11 @@
     }
     // Sits in the label's row, left of it: the CSS turns the message's column into a grid.
     const container = label.parentElement;
-    if (stopSteerButton.parentElement !== container) container.insertBefore(stopSteerButton, label);
+    if (stopSteerButton.parentElement !== container) {
+      stopSteerButton.parentElement?.removeAttribute("data-cx-steer");
+      container.insertBefore(stopSteerButton, label);
+    }
+    if (!container.hasAttribute("data-cx-steer")) container.setAttribute("data-cx-steer", "");
     const text = stopSteer.error ?? (stopSteer.busy ? "Stopping…" : "Stop & steer");
     setIfChanged(stopSteerButton.lastChild, "textContent", text);
     setAttrIfChanged(stopSteerButton, "data-state", stopSteer.error ? "error" : stopSteer.busy ? "busy" : null);
@@ -1660,11 +1810,12 @@
   // :root rule with whatever it receives, so the skin swaps in a complete Codex palette.
   const THEME_FRAGMENT = "#t3-theme=";
   const THEME_METHOD = "ui/notifications/host-context-changed";
+  // Pixel field charts: ink, then amber, then greys, so a chart never turns into a rainbow.
   const FRAME_CHARTS = {
-    light: ["#86d3f5", "#7fdcb7", "#fdba8c", "#f5a9cf", "#f7d77a"],
-    dark: ["#8fd8fb", "#86e5c0", "#fdc29a", "#f9b4d6", "#fbe08f"],
+    light: ["#e8560e", "#62625c", "#9a9a93", "#c4c4be", "#3a3a37"],
+    dark: ["#ff6a1a", "#92928d", "#62625e", "#c9c9c4", "#3d3d3a"],
   };
-  const FRAME_INFO = { light: "#1e66f5", dark: "#89b4fa" };
+  const FRAME_INFO = { light: "#62625c", dark: "#92928d" };
   const themedFrames = new Set();
   const originalThemes = {};
 
@@ -1677,7 +1828,8 @@
     const [destructive, destructiveForeground, destructiveSurface] = tone(read("--cx-danger"));
     const [warning, warningForeground, warningSurface] = tone(read("--cx-warning"));
     const variables = {
-      "--background": read("--background"),
+      // Transparent ground: a render sits on the thread like a paragraph, never on its own slab.
+      "--background": "transparent",
       "--foreground": read("--foreground"),
       "--muted": read("--muted"),
       "--muted-foreground": read("--muted-foreground"),
@@ -1688,6 +1840,7 @@
       "--secondary": read("--secondary"),
       "--secondary-foreground": read("--secondary-foreground"),
       "--border": read("--cx-border-heavy"),
+      "--card": read("--cx-card"),
       "--input": read("--input"),
       "--ring": accent,
       "--primary": read("--primary"),
@@ -1708,10 +1861,12 @@
       "--info-foreground": FRAME_INFO[appearance],
       "--code-background": read("--code-background"),
       "--code-foreground": read("--foreground"),
-      "--chart-1": appearance === "dark" ? "#c4b5fd" : "#b4a3fb",
+      "--chart-1": read("--cx-ink"),
       ...Object.fromEntries(FRAME_CHARTS[appearance].map((color, i) => [`--chart-${i + 2}`, color])),
       "--radius": read("--radius"),
       "--font-sans": read("--cx-font"),
+      "--font-mono": read("--cx-mono"),
+      "--font-led": read("--cx-led"),
     };
     for (const name in variables) if (!variables[name]) delete variables[name];
     return { appearance, variables };
@@ -1889,6 +2044,525 @@
     repaintFrames();
   }).observe(root, { attributes: true, attributeFilter: ["class"] });
 
+  // ---------- Pixel field rows ----------
+  // Each T3 thread card keeps its behaviour (click, menu, Settle) but its look is drawn here from
+  // T3's thread store, as designed: title and time, then the project chip, branch and diff (or
+  // the LED loop and elapsed time while it works). Cards the store doesn't know keep T3's look.
+  const rowAge = (ms) => {
+    const m = (Date.now() - ms) / 60000;
+    if (!(m >= 1)) return "now";
+    if (m < 60) return `${Math.floor(m)}m`;
+    if (m < 1440) return `${Math.floor(m / 60)}h`;
+    if (m < 43200) return `${Math.floor(m / 1440)}d`;
+    return `${Math.floor(m / 43200)}mo`;
+  };
+  const compact = (n) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "")}k` : String(n));
+  const ROW_STATUS = { Done: "done", Input: "input", Waiting: "waiting", Woke: "woke", Failed: "failed", Error: "failed", Approval: "input" };
+
+  const rowStatus = (card, title) => {
+    const label = card.getAttribute("aria-label") ?? "";
+    const rest = label.startsWith(`${title}, `) ? label.slice(title.length + 2).split(", ") : [];
+    return rest.length > 1 ? rest[0] : null;
+  };
+
+  // A project's icon as T3 draws it (favicon <img> or its coloured mark), from the cached catalog.
+  // The generic folder fallback doesn't count.
+  const projectIcon = (name) => {
+    const entry = catalog.projects.find((project) => project.name === name) ?? knownProjects.get(name) ?? null;
+    const html = entry?.avatar ?? "";
+    return html && html !== ICONS.folder ? html : null;
+  };
+
+  const ensureRows = () => {
+    const data = readStores();
+    if (!data) return;
+    const labels = projectLabels(data.projects);
+    const projectName = new Map(data.projects.map((p, i) => [`${p.environmentId}:${p.id}`, labels[i]]));
+    const threads = new Map(data.threads.map((t) => [`${t.environmentId}:${t.id}`, t]));
+    const busyParents = busyParentIds(data.threads);
+    for (const card of document.querySelectorAll('[data-testid="sidebar-row-card"][data-sidebar-row]')) {
+      const thread = threads.get(card.getAttribute("data-sidebar-row"));
+      let row = card.querySelector(":scope > .cx-row");
+      if (!thread) {
+        row?.remove();
+        card.removeAttribute("data-cx-row");
+        continue;
+      }
+      // An attribute, not a class: React rewrites className on re-render, never unknown attributes.
+      if (!card.hasAttribute("data-cx-row")) card.setAttribute("data-cx-row", "");
+      if (!row) {
+        row = document.createElement("div");
+        row.className = "cx-row";
+        row.setAttribute("aria-hidden", "true");
+        row.innerHTML =
+          '<div class="cx-row-l1"><span class="cx-row-title"></span><span class="cx-row-time"></span></div>' +
+          '<div class="cx-row-l2"><span class="cx-chip"></span><span class="cx-row-branch"></span><span class="cx-row-end"></span></div>';
+        card.append(row);
+      }
+      const project = projectName.get(`${thread.environmentId}:${thread.projectId}`) ?? null;
+      const waiting = waitingOnWork(thread, busyParents);
+      const busy = threadWorking(thread) || waiting;
+      const status = busy ? null : rowStatus(card, thread.title);
+      const pr = thread.pullRequests?.[thread.pullRequests.length - 1]?.snapshot ?? null;
+      const [title, time, chip, branch, end] = row.querySelectorAll("span");
+      setIfChanged(title, "textContent", thread.title || "Untitled thread");
+      setIfChanged(time, "textContent", busy ? "" : status ? status.toLowerCase() : rowAge(Date.parse(thread.updatedAt)));
+      setAttrIfChanged(time, "data-status", status ? ROW_STATUS[status] ?? "other" : null);
+      // The project's own icon as T3 draws it (favicon or coloured mark), else a two-letter mark.
+      // Rows take only real images; T3's drawn marks are unreadable at 14px, the chip reads better.
+      const projectHtml = project ? projectIcon(project) : null;
+      const icon = projectHtml && /^\s*<img\b/i.test(projectHtml) ? projectHtml : null;
+      const chipKey = icon ? `icon:${icon}` : `mono:${project ? monogram(project) : "··"}`;
+      if (chip.dataset.key !== chipKey) {
+        chip.dataset.key = chipKey;
+        if (icon) chip.innerHTML = icon;
+        else chip.textContent = project ? monogram(project) : "··";
+      }
+      setAttrIfChanged(chip, "data-image", icon ? "true" : null);
+      setAttrIfChanged(chip, "data-tone", project ? chipTone(project) : "none");
+      setIfChanged(branch, "textContent", thread.branch || project || "No project");
+      let endHtml = "";
+      if (busy) {
+        const started = Date.parse(thread.latestRun?.startedAt ?? thread.runtime?.activityStartedAt ?? thread.updatedAt ?? "") || null;
+        endHtml = `<i class="cx-led"></i>${waiting ? "waiting" : started ? elapsed(started) : ""}`;
+      } else if (pr && (pr.additions || pr.deletions)) {
+        endHtml = `<b class="cx-add">+${compact(pr.additions ?? 0)}</b> <b class="cx-del">−${compact(pr.deletions ?? 0)}</b>`;
+      }
+      if (row.dataset.end !== endHtml) {
+        row.dataset.end = endHtml;
+        end.innerHTML = endHtml;
+      }
+      // A thread waiting on its subthreads is still working: same marks, a slower beat.
+      setAttrIfChanged(row, "data-busy", busy ? (waiting || thread.blockedOnThreadWait === true ? "waiting" : "true") : null);
+    }
+  };
+
+  // Sidebar header and sections, as designed: a ⌘K hint in the search row, and a mono
+  // "Threads" label with the count above the list.
+  const ensureSidebarChrome = () => {
+    const sidebar = document.querySelector('[data-sidebar="sidebar"]');
+    if (!sidebar) return;
+    const search = sidebar.querySelector('[aria-label="Search threads"]');
+    // The input sits in a wrapper span; the hint goes after that, in the row's flex line.
+    const field = search?.closest("span") ?? search;
+    const searchRow = field?.parentElement;
+    if (searchRow && !searchRow.querySelector(":scope > .cx-kbd")) {
+      const kbd = document.createElement("span");
+      kbd.className = "cx-kbd";
+      kbd.textContent = /Mac/.test(navigator.platform) ? "⌘K" : "Ctrl K";
+      field.after(kbd);
+    }
+    if (search) setAttrIfChanged(search, "placeholder", "Search threads");
+    // Header breadcrumb: the project's logo becomes the same mono chip as the rows.
+    const crumb = document.querySelector('header[data-chat-header] button[aria-label^="New thread in "]');
+    if (crumb) {
+      const name = crumb.getAttribute("aria-label").slice("New thread in ".length);
+      setAttrIfChanged(crumb, "data-mono", monogram(name));
+      setAttrIfChanged(crumb, "data-tone", chipTone(name));
+    }
+    const firstCard = sidebar.querySelector('[data-testid="sidebar-row-card"]');
+    const column = firstCard?.closest("li")?.parentElement;
+    if (!column) return;
+    let label = column.previousElementSibling;
+    if (!label?.classList.contains("cx-section-label")) {
+      label = document.createElement("div");
+      label.className = "cx-section-label";
+      label.innerHTML = "<span>Threads</span><span></span>";
+      column.before(label);
+    }
+    // Count the threads above the Working / Snoozed / Settled shelves only.
+    let count = 0;
+    for (const li of column.children) {
+      if (li.querySelector('[data-testid$="-shelf-toggle"]')) break;
+      if (li.querySelector('[data-testid^="sidebar-row-"]')) count++;
+    }
+    setIfChanged(label.lastChild, "textContent", String(count));
+  };
+
+  // ---------- In-chat render captions ----------
+  // Each render gets a mono caption from its title, above the frame (see codex.css).
+  const ensureRenderCaptions = () => {
+    for (const box of document.querySelectorAll('[data-timeline-row-kind="html-render"] .group\\/html-render')) {
+      const title = box.querySelector("iframe")?.getAttribute("title")?.trim();
+      let cap = box.previousElementSibling;
+      if (!cap?.classList.contains("cx-render-cap")) {
+        if (!title) continue;
+        cap = document.createElement("div");
+        cap.className = "cx-render-cap";
+        cap.innerHTML = "<span></span>";
+        box.before(cap);
+      }
+      setIfChanged(cap.firstChild, "textContent", title ?? "");
+    }
+  };
+
+  // ---------- LED field ----------
+  // An animated dot field behind the whole window, drawn in a worker on an OffscreenCanvas so
+  // it never competes with T3 for the main thread. Nothing slides: the pattern morphs in place.
+  //   floor    - every LED is always on: the lowest ground is a faint resting glow, never black
+  //   relief   - one slow height field (broad land plus thin ridges) seen through a gentle warp
+  //   layers   - soft terraces; ordered dither blends a layer into the next, so no lines
+  //   amber    - fades in on the upper slopes, full on the summits; reaches lower while busy
+  // The chat column is a calm, low zone, the field pauses when the window is hidden, and reduced
+  // motion gets a single still frame.
+  const FIELD_WORKER = `
+    const CELL = 7, DOT = 2.2, FRAME_MS = 1000 / 30;
+    const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+    let canvas, ctx, cells, cctx, img, mask, w = 0, h = 0, dpr = 1, cols = 0, rows = 0;
+    let ink = [150, 150, 154], amber = [255, 106, 26], alpha = 1, busy = false, running = false;
+    let dimRects = [], dimMask = null, timer = 0, quietCenter = -1, quietHalf = 0;
+    const DIM = 0.64, DIM_FEATHER = 18;
+    const buildDim = () => {
+      if (!cols) return;
+      dimMask = new Float32Array(cols * rows);
+      for (const [x, y, rw, rh] of dimRects) {
+        const x0 = x / CELL, y0 = y / CELL, x1 = (x + rw) / CELL, y1 = (y + rh) / CELL;
+        const i0 = Math.max(0, Math.floor(x0 - DIM_FEATHER)), i1 = Math.min(cols, Math.ceil(x1 + DIM_FEATHER));
+        const j0 = Math.max(0, Math.floor(y0 - DIM_FEATHER)), j1 = Math.min(rows, Math.ceil(y1 + DIM_FEATHER));
+        for (let j = j0; j < j1; j++) {
+          const dy = j < y0 ? y0 - j : j > y1 ? j - y1 : 0;
+          const row = j * cols;
+          for (let i = i0; i < i1; i++) {
+            const dx = i < x0 ? x0 - i : i > x1 ? i - x1 : 0;
+            const d = Math.hypot(dx, dy);
+            if (d >= DIM_FEATHER) continue;
+            const u = 1 - d / DIM_FEATHER;
+            const w = u * u * (3 - 2 * u);
+            if (w > dimMask[row + i]) dimMask[row + i] = w;
+          }
+        }
+      }
+    };
+    const h3 = (x, y, z) => {
+      let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1440662683)) | 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+    };
+    const n3 = (x, y, z) => {
+      const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+      const xf = x - xi, yf = y - yi, zf = z - zi;
+      const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), q = zf * zf * (3 - 2 * zf);
+      const a = h3(xi, yi, zi), b = h3(xi + 1, yi, zi), c = h3(xi, yi + 1, zi), d = h3(xi + 1, yi + 1, zi);
+      const e = h3(xi, yi, zi + 1), f = h3(xi + 1, yi, zi + 1), g = h3(xi, yi + 1, zi + 1), k = h3(xi + 1, yi + 1, zi + 1);
+      const p = a + (b - a) * u, r = c + (d - c) * u, s = e + (f - e) * u, o = g + (k - g) * u;
+      const m1 = p + (r - p) * v, m2 = s + (o - s) * v;
+      return m1 + (m2 - m1) * q;
+    };
+    const setup = () => {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      cols = Math.ceil(w / CELL);
+      rows = Math.ceil(h / CELL);
+      cells = new OffscreenCanvas(cols, rows);
+      cctx = cells.getContext("2d");
+      img = cctx.createImageData(cols, rows);
+      const tile = new OffscreenCanvas(Math.round(CELL * dpr), Math.round(CELL * dpr));
+      const tctx = tile.getContext("2d");
+      tctx.fillStyle = "#000";
+      tctx.fillRect(0, 0, DOT * dpr, DOT * dpr);
+      mask = ctx.createPattern(tile, "repeat");
+    };
+    // Brightness of each layer, from the resting floor (valley) to the summit.
+    const LUM = [0.07, 0.1, 0.16, 0.25, 0.37, 0.52];
+    const TOP = LUM.length - 1;
+    // How high a spot must be to count as ground level (0) and as a summit (1).
+    const LOW = 0.34, HIGH = 0.78;
+    // The land is smooth, so it is worked out on every STEP-th cell and interpolated between.
+    const STEP = 2;
+    const smooth = (lo, hi, v) => {
+      const x = v <= lo ? 0 : v >= hi ? 1 : (v - lo) / (hi - lo);
+      return x * x * (3 - 2 * x);
+    };
+    let land = null, shimmer = null, gw = 0, gh = 0, warm = 0;
+    let phase = Math.random() * 600, lastMs = 0;
+    const survey = (t) => {
+      gw = Math.ceil(cols / STEP) + 1;
+      gh = Math.ceil(rows / STEP) + 1;
+      if (!land || land.length !== gw * gh) {
+        land = new Float32Array(gw * gh);
+        shimmer = new Float32Array(gw * gh);
+      }
+      const qc = quietCenter < 0 ? cols / 2 : quietCenter / CELL, qh = quietHalf / CELL, qe = 200 / CELL;
+      for (let gj = 0; gj < gh; gj++) {
+        for (let gi = 0; gi < gw; gi++) {
+          const i = gi * STEP, j = gj * STEP;
+          const x = i + (n3(i * 0.03, j * 0.03, t * 0.065) - 0.5) * 20;
+          const y = j + (n3(i * 0.03 + 57, j * 0.03 + 13, t * 0.065) - 0.5) * 20;
+          // Broad landforms, then a finer layer folded into ridges; its axes are turned so the
+          // two layers never line up with each other or with the dot grid.
+          const broad = n3(x * 0.05 + y * 0.016, y * 0.054 - x * 0.016, t * 0.085);
+          const fine = n3(x * 0.078 - y * 0.052 + 31, y * 0.08 + x * 0.052 + 7, t * 0.13);
+          const ridge = 1 - Math.abs(fine * 2 - 1);
+          let e = (0.58 * broad + 0.12 * fine + 0.3 * ridge - LOW) / (HIGH - LOW);
+          const quiet = 1 - smooth(0, qe, Math.abs(i - qc) - qh);
+          e -= quiet * (0.1 + 0.24 * Math.max(0, e));
+          const g = gj * gw + gi;
+          land[g] = e;
+          shimmer[g] = 0.87 + 0.2 * n3(i * 0.16 + 3, j * 0.16 + 11, t * 0.42);
+        }
+      }
+    };
+    const draw = (t) => {
+      if (!cols) return;
+      survey(t);
+      const data = img.data;
+      // Working warms the field: amber starts lower and glows a little more, eased in and out.
+      warm = running ? warm + ((busy ? 1 : 0) - warm) * 0.04 : busy ? 1 : 0;
+      const amberLo = 0.56 - 0.1 * warm, amberHi = 0.86 - 0.1 * warm, glow = 0.15 + 0.17 * warm;
+      const SOFT = 0.1;
+      for (let j = 0; j < rows; j++) {
+        const gj = (j / STEP) | 0, fj = j / STEP - gj;
+        for (let i = 0; i < cols; i++) {
+          const gi = (i / STEP) | 0, fi = i / STEP - gi;
+          const g = gj * gw + gi, g2 = g + gw;
+          const w00 = (1 - fi) * (1 - fj), w10 = fi * (1 - fj), w01 = (1 - fi) * fj, w11 = fi * fj;
+          const raw = land[g] * w00 + land[g + 1] * w10 + land[g2] * w01 + land[g2 + 1] * w11;
+          const e = raw < 0 ? 0 : raw > 1 ? 1 : raw;
+          // Terraces: a flat shelf with a soft step up, mixed with the plain slope.
+          const s = e * TOP;
+          const l = s >= TOP ? TOP - 1 : s | 0;
+          const f = s - l;
+          const rise = 0.55 * smooth(0.3, 0.9, f) + 0.45 * f;
+          // Ordered dither between this layer's brightness and the next (never down to black).
+          // Each dot crosses softly, so nothing pops while the land moves.
+          let up = (rise * (1 + 2 * SOFT) - SOFT - BAYER[(j & 3) * 4 + (i & 3)]) / (2 * SOFT) + 0.5;
+          up = up < 0 ? 0 : up > 1 ? 1 : up;
+          up = 0.85 * up + 0.15 * rise;
+          const m = smooth(amberLo, amberHi, e);
+          const breath = shimmer[g] * w00 + shimmer[g + 1] * w10 + shimmer[g2] * w01 + shimmer[g2 + 1] * w11;
+          const c = j * cols + i;
+          const k = c * 4;
+          let a = (LUM[l] + (LUM[l + 1] - LUM[l]) * up) * breath * (1 + m * glow);
+          // Behind text: softly ease only the relief above the resting floor across a wide feather,
+          // so the LED floor stays continuous with zero boxy cutout.
+          if (dimMask) {
+            const d = dimMask[c];
+            if (d > 0 && a > LUM[0]) a = LUM[0] + (a - LUM[0]) * (1 - (1 - DIM) * d);
+          }
+          data[k] = ink[0] + (amber[0] - ink[0]) * m;
+          data[k + 1] = ink[1] + (amber[1] - ink[1]) * m;
+          data[k + 2] = ink[2] + (amber[2] - ink[2]) * m;
+          data[k + 3] = Math.min(255, a * alpha * 255);
+        }
+      }
+      cctx.putImageData(img, 0, 0);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.clearRect(0, 0, w, h);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(cells, 0, 0, cols * CELL, rows * CELL);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.fillStyle = mask;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.globalCompositeOperation = "source-over";
+    };
+    let frames = 0, spent = 0;
+    const tick = () => {
+      timer = 0;
+      if (!running) return;
+      const t0 = performance.now();
+      const dt = lastMs ? Math.min(0.1, (t0 - lastMs) / 1000) : 0;
+      lastMs = t0;
+      phase += dt * (1 + 0.25 * warm);
+      draw(phase);
+      spent += performance.now() - t0;
+      if (++frames === 60) {
+        postMessage({ frameMs: spent / frames });
+        frames = 0;
+        spent = 0;
+      }
+      timer = setTimeout(tick, Math.max(4, FRAME_MS - (performance.now() - t0)));
+    };
+    onmessage = ({ data: msg }) => {
+      if (msg.canvas) {
+        canvas = msg.canvas;
+        ctx = canvas.getContext("2d");
+      }
+      if (msg.w) ({ w, h, dpr } = msg);
+      if (msg.ink) ({ ink, amber, alpha } = msg);
+      if (msg.dim) dimRects = msg.dim;
+      if ("quietCenter" in msg) ({ quietCenter, quietHalf } = msg);
+      if ("busy" in msg) busy = msg.busy;
+      if (msg.w || msg.canvas) setup();
+      if (msg.dim || msg.w || msg.canvas) buildDim();
+      if ("running" in msg) {
+        running = msg.running;
+        if (!running) lastMs = 0;
+      }
+      if (running && !timer) {
+        lastMs = performance.now();
+        tick();
+      } else if (!running) {
+        draw(phase);
+      }
+    };
+  `;
+
+  const toRgb = (color) => {
+    const probe = document.createElement("canvas").getContext("2d");
+    probe.fillStyle = "#000";
+    probe.fillStyle = color;
+    const hex = probe.fillStyle;
+    return hex.startsWith("#") ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) : [255, 106, 26];
+  };
+
+  const field = { canvas: null, worker: null, sent: {} };
+  // Post only what changed since the last message.
+  const fieldSend = (msg, transfer) => {
+    const out = {};
+    for (const key in msg) {
+      const value = msg[key];
+      const json = JSON.stringify(value);
+      if (key === "canvas" || field.sent[key] !== json) {
+        out[key] = value;
+        if (key !== "canvas") field.sent[key] = json;
+      }
+    }
+    if (Object.keys(out).length) field.worker.postMessage(out, transfer ?? []);
+  };
+
+  // Where unboxed thread text sits on screen: the relief eases softly around it (wide feather,
+  // no hard edges). Opaque cards (user bubbles, composer) cover the dots themselves.
+  const textRects = () => {
+    const rects = [];
+    const h = window.innerHeight;
+    for (const el of document.querySelectorAll("[data-timeline-row-kind] .chat-markdown, [data-timeline-row-kind]:not([data-timeline-row-kind=\"message\"]) > *")) {
+      const r = el.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > h || !r.width || !r.height) continue;
+      rects.push([Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]);
+      if (rects.length >= 48) break;
+    }
+    return rects;
+  };
+
+  const fieldState = () => {
+    const style = getComputedStyle(root);
+    const composer = document.querySelector("[data-chat-composer-form]")?.getBoundingClientRect();
+    return {
+      w: window.innerWidth,
+      h: window.innerHeight,
+      dpr: Math.min(2, window.devicePixelRatio || 1),
+      ink: style.getPropertyValue("--cx-field-ink").split(",").map((v) => Number(v.trim()) || 0),
+      amber: toRgb(style.getPropertyValue("--cx-amber").trim()),
+      alpha: Number(style.getPropertyValue("--cx-field-alpha")) || 1,
+      dim: textRects(),
+      quietCenter: composer?.width ? Math.round(composer.left + composer.width / 2) : -1,
+      quietHalf: composer?.width ? Math.round(composer.width / 2) : 0,
+      busy: working.length > 0,
+      running: root.classList.contains("codex-skin") && !document.hidden && !reduceMotion.matches,
+    };
+  };
+
+  const ensureField = () => {
+    if (!document.body) return;
+    if (!field.canvas?.isConnected) {
+      if (field.canvas || !("transferControlToOffscreen" in HTMLCanvasElement.prototype)) return;
+      const canvas = document.createElement("canvas");
+      canvas.className = "cx-field is-ready";
+      canvas.setAttribute("aria-hidden", "true");
+      document.body.prepend(canvas);
+      field.canvas = canvas;
+      try {
+        field.worker = new Worker(URL.createObjectURL(new Blob([FIELD_WORKER], { type: "text/javascript" })));
+        // Average draw time per frame, in the worker (off the main thread), for __cxPerf.
+        field.worker.onmessage = ({ data }) => {
+          if (data?.frameMs != null) (window.__cxPerf ??= {}).fieldWorkerMs = Math.round(data.frameMs * 10) / 10;
+        };
+        const offscreen = canvas.transferControlToOffscreen();
+        field.sent = {};
+        fieldSend({ canvas: offscreen, ...fieldState() }, [offscreen]);
+      } catch {
+        canvas.remove();
+      }
+      return;
+    }
+    // A <canvas> that leaves the body can't be handed over again: re-attach the same one.
+    if (field.canvas.parentElement !== document.body) document.body.prepend(field.canvas);
+    fieldSend(fieldState());
+  };
+  window.addEventListener("resize", () => field.worker && fieldSend(fieldState()));
+  let dimQueued = false;
+  document.addEventListener(
+    "scroll",
+    () => {
+      if (dimQueued || !field.worker) return;
+      dimQueued = true;
+      requestAnimationFrame(() => {
+        dimQueued = false;
+        fieldSend({ dim: textRects() });
+      });
+    },
+    { capture: true, passive: true },
+  );
+  document.addEventListener("visibilitychange", () => field.worker && fieldSend(fieldState()));
+  reduceMotion.addEventListener?.("change", () => field.worker && fieldSend(fieldState()));
+
+  // Collapsed sidebar: T3 makes the whole sidebar inert, rail included. Pixel field keeps the
+  // rail in use, so the skin lifts that and makes only the hidden search and list inert.
+  const syncCollapsedRail = () => {
+    const sidebar = document.querySelector('[data-slot="sidebar"]');
+    if (!sidebar) return;
+    const collapsed = sidebar.getAttribute("data-state") === "collapsed";
+    if (collapsed && sidebar.hasAttribute("inert")) sidebar.removeAttribute("inert");
+    const column = sidebar.querySelector('[data-sidebar="sidebar"] > div:first-child');
+    for (const part of column ? [column.children[1], column.children[2]] : []) {
+      if (!part || part.matches('[data-slot="sidebar-footer"]')) continue;
+      if (collapsed && !part.hasAttribute("inert")) {
+        part.setAttribute("inert", "");
+        part.dataset.cxInert = "";
+      } else if (!collapsed && "cxInert" in part.dataset) {
+        part.removeAttribute("inert");
+        delete part.dataset.cxInert;
+      }
+    }
+  };
+  new MutationObserver(syncCollapsedRail).observe(document.documentElement, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["inert", "data-state"],
+  });
+
+  // Cost probe (read with __cxPerf in devtools): max and total ms per routine.
+  const timed = (name, fn) => {
+    const t = performance.now();
+    try {
+      return fn();
+    } finally {
+      const d = performance.now() - t;
+      const m = (window.__cxPerf ??= {})[name] ?? (window.__cxPerf[name] = { max: 0, total: 0, n: 0 });
+      m.max = Math.max(m.max, d);
+      m.total += d;
+      m.n++;
+    }
+  };
+
+  // The bottom composer overlay is transparent (the pixel field runs under it), so the message
+  // scroller fades out above it with a CSS mask. Mirror the overlay's live height (it grows with
+  // the textarea and the top drawer) into --cx-composer-mask; written only when it changes.
+  let maskOverlay = null;
+  let maskLast = "";
+  const maskObserver = new ResizeObserver(() => syncComposerMask());
+  const syncComposerMask = () => {
+    const el = document.querySelector("[data-chat-composer-overlay].bottom-0");
+    if (el !== maskOverlay) {
+      if (maskOverlay) maskObserver.unobserve(maskOverlay);
+      maskOverlay = el;
+      if (el) maskObserver.observe(el);
+    }
+    const h = el ? Math.round(el.getBoundingClientRect().height) : 0;
+    const value = h ? `${h}px` : "";
+    if (value === maskLast) return;
+    maskLast = value;
+    if (value) {
+      root.style.setProperty("--cx-composer-mask", value);
+      root.style.setProperty("--cx-composer-fade", "28px");
+    } else {
+      root.style.removeProperty("--cx-composer-mask");
+      root.style.removeProperty("--cx-composer-fade");
+    }
+  };
+
   // Coalesce mutation bursts (streaming messages) into one check per frame.
   let scheduled = false;
   const schedule = () => {
@@ -1896,9 +2570,18 @@
     scheduled = true;
     requestAnimationFrame(() => {
       scheduled = false;
-      ensureNewChatRow();
-      ensureRail();
-      ensureStopSteer();
+      timed("newChat", ensureNewChatRow);
+      timed("rail", ensureRail);
+      timed("stopSteer", ensureStopSteer);
+      timed("captions", ensureRenderCaptions);
+      timed("field", ensureField);
+      timed("composerMask", syncComposerMask);
+      timed("rows", ensureRows);
+      timed("chrome", ensureSidebarChrome);
+      syncCollapsedRail();
+      // Chat width follows the details card; a root attribute instead of a page-wide :has().
+      const details = Boolean(document.querySelector("[data-thread-details-card]"));
+      if (root.hasAttribute("data-cx-details") !== details) root.toggleAttribute("data-cx-details", details);
     });
   };
 

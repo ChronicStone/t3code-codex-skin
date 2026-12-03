@@ -1,21 +1,23 @@
 # Codex skin for T3 Code
 
-Makes [T3 Code](https://github.com/pingdotgg/t3code) look and feel like the Codex desktop app, in light and dark, without forking it. Works on **macOS** and **Windows**, and re-applies itself after every T3 Code update.
+A hardware-instrument theme (**Pixel field**) and workflow skin for [T3 Code](https://github.com/pingdotgg/t3code), in dark and light, without forking it. Works on **macOS** and **Windows**, and re-applies itself after every T3 Code update.
 
 What it changes:
 
-- **Codex palette and spacing**: neutral surfaces, Codex's measured row and composer tones, its blue for links and focus, and one soft lilac highlight for work in progress and the selected project.
+- **Pixel field palette & typography**: instrument black or daylight aluminium, embedded Geist, Geist Mono and Doto fonts (offline-ready), and one LED amber accent (`--cx-amber`) reserved for what is alive or chosen: running work, the open project and thread, selected answers, and status alerts.
+- **Animated LED field**: a softly terraced dot-matrix background drawn off the main thread in a Web Worker (`OffscreenCanvas`) that flows edge-to-edge behind the window. Upper ridges warm to amber (brighter while threads work), the chat column stays calm with wide smooth feathering behind text, and motion pauses when hidden or when reduced motion is enabled.
 - **Project rail** on the left edge: every project, pinned ones first. Click to filter the sidebar to that project and open its last thread. Drag to reorder or pin, and right-click for more.
-- **Working threads**: a spinning badge with a count on each busy project, and one at the bottom of the rail that opens a list of every running thread.
+- **Working threads & LED loop**: a 3×3 LED dot loop and amber count badge on each busy project (including threads waiting on active subthreads or background tasks), plus a rail popover listing every active thread.
+- **Compact thread rows & details panel**: full-width titles with a single mono metadata line (project, branch, PR diff, status), hover-overlay "Settle" button, and a flat details panel with mono section labels.
+- **Questions, answers & status banners**: pending questions render as bordered option tiles with amber selection states and shortcut keycaps; answered Q&As render as scannable cards in the timeline; reconnecting and status notices use solid instrument cards with a left status rail and bordered action buttons.
 - **New thread / New chat** opens straight in the project you're in, with no picker.
 - **Stop & steer** (macOS): a message steered into a running turn waits for the current command to end. The button next to its "Steer" label stops that shell command, so your message lands now and the turn goes on. Jobs started detached keep running.
-- Many smaller fixes: quieter composer chips, flat thread rows, and a collapsed sidebar that stays clean.
 
 **Ctrl+Alt+K** turns the skin on and off live.
 
 ## How it works
 
-T3 Code serves its UI from `index.html` inside the app's `app.asar` archive. `apply` inlines `skin/codex.css` and `skin/codex.js` into that one file:
+T3 Code serves its UI from `index.html` inside the app's `app.asar` (or `server.asar`) archive. `apply` inlines `skin/fonts.css`, `skin/codex.css`, and `skin/codex.js` into that one file:
 
 - The new copy of the file is appended to the archive and the archive's index is pointed at it. Every other file stays byte-identical.
 - The original archive is backed up once per T3 version, under `backups/<version>/`, and the last 2 versions are kept.
@@ -66,13 +68,13 @@ powershell -ExecutionPolicy Bypass -File .\install-auto-apply.ps1      # re-appl
 
 ## Skin updates from inside T3
 
-The palette button at the bottom of the rail, above Settings, shows the skin's version (for example "Version 1.4.0") and checks this repo for new commits. It gets a small lilac dot when an update is waiting, and the menu then shows the new version and what's new in it, from [`CHANGELOG.md`](CHANGELOG.md).
+The skin checks this repo for new commits on startup and every 30 minutes. When an update is waiting, a palette button with an amber dot appears in the rail above Settings; you can also **right-click Settings** at any time to open the skin menu (which shows your installed version, the Dark / Light appearance toggle, and what's new from [`CHANGELOG.md`](CHANGELOG.md)).
 
 - **Update & restart** pulls the repo, applies the skin and restarts T3 Code.
 - **Changelog** opens the full list of changes.
-- **Check for updates** looks right away. Otherwise the button checks when T3 starts, then every 30 minutes.
+- **Check for updates** looks right away.
 
-A web page can't run git or restart an app, so the button talks to a small local helper, `lib/agent.mjs`. It listens on `127.0.0.1:47391` only and answers only the skin, which carries a per-machine secret from `.agent-token`. The `install-auto-apply` scripts start it: a second LaunchAgent on macOS, the existing scheduled task on Windows. On macOS, applying still goes through `Codex Skin Updater.app`, so you don't approve anything new. If the button says "Updater not running", run the `install-auto-apply` script again.
+A web page can't run git or restart an app, so the button talks to a small local helper, `lib/agent.mjs`. It listens on `127.0.0.1` only (port 47391, or 46127 or 48213 when another app holds it) and answers only the skin, which carries a per-machine secret from `.agent-token`. The `install-auto-apply` scripts start it: a second LaunchAgent on macOS, the existing scheduled task on Windows. On macOS, applying still goes through `Codex Skin Updater.app`, so you don't approve anything new. If the button says "Updater not running", run the `install-auto-apply` script again.
 
 Auto-apply also picks up new skin files on its own, after a `git pull` or a local edit. On macOS it applies them quietly and they show at the next restart. On Windows it applies them the next time T3 is closed.
 
@@ -83,15 +85,17 @@ Auto-apply also picks up new skin files on its own, after a `git pull` or a loca
 | Apply / re-apply | `./apply.sh` | `.\apply.ps1 -Restart` |
 | Remove the skin (pauses auto-apply) | `./restore.sh` | `.\restore.ps1 -Restart` |
 | Remove auto-apply | `./install-auto-apply.sh --uninstall` | `.\install-auto-apply.ps1 -Uninstall` |
-| Update the skin | Rail button > **Update & restart**, or `git pull && ./apply.sh` | Rail button > **Update & restart**, or `git pull; .\apply.ps1 -Restart` |
+| Update the skin | Skin menu > **Update & restart**, or `git pull && ./apply.sh` | Skin menu > **Update & restart**, or `git pull; .\apply.ps1 -Restart` |
 
 On Windows, run each `.ps1` as `powershell -ExecutionPolicy Bypass -File …`, as in the setup above. `restore` pauses auto-apply until you run `apply` again. If auto-apply fails on one version, it notifies you once and waits for the next update; run `apply` by hand to see the error.
 
 ## Customizing
 
 - **Colors**: the `--cx-*` variables at the top of `skin/codex.css`, a light block then `.dark`.
-  - `--cx-highlight` is the single accent for work in progress and the selected project.
-  - `--cx-accent` is the blue for links and focus.
+  - `--cx-amber` is the single accent (Pixel field's LED amber): running work, the open project and thread.
+  - `--cx-field-ink` and `--cx-field-alpha` set the colour and strength of the animated dot field.
+- **Fonts**: `skin/fonts.css` embeds Geist, Geist Mono and Doto (latin subset), so they work offline.
+- **Skin menu**: it shows in the rail only when an update waits. Right-click Settings to open it any time.
 - **Behaviour**: `skin/codex.js`. The rail's layout is stored per machine in the browser storage (`codex-skin:*` keys), so pins and order don't sync between computers.
 - **Live preview without restarting T3**: run `node lib/dev-proxy.mjs`, which serves T3 on `http://127.0.0.1:3774` with the current `skin/` files on every reload.
   1. Run `t3 pair --scope orchestration:read` to get a pairing token.

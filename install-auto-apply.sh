@@ -94,7 +94,7 @@ EOF
 plutil -lint "$agent_plist" >/dev/null
 launchctl bootout "gui/$uid/$agent_label" 2>/dev/null || true
 launchctl bootstrap "gui/$uid" "$agent_plist"
-echo "Updater agent installed ($agent_label, http://127.0.0.1:47391)."
+echo "Updater agent installed ($agent_label)."
 
 if [ "$new_helper" = 1 ]; then
   echo
