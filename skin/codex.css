@@ -1379,6 +1379,201 @@ html.codex-skin [data-composer-banner-stack] :is([data-slot="composer-banner-act
   }
 }
 
+/* ---------- Toasts ----------
+ * T3's notifications (Base UI Toast): [data-slot="toast-viewport"] holds one [role] root per
+ * toast, typed by data-type (warning, error, info, success, loading; none for default). Inside:
+ * a floating close (data-slot="toast-close"), then the content: icon + title, description, and
+ * the action row (toast-action, secondary [data-slot="button"] keys, the error copy button).
+ * Same instrument card as the status banners: opaque, a hairline, a 3px status rail, no glass.
+ * Base UI measures each root for the stack, so only paint, type and spacing change here. */
+html.codex-skin [data-slot="toast-viewport"] > [role] {
+  --cx-toast-status: var(--cx-text-tertiary);
+  --cx-toast-icon: var(--cx-text-secondary);
+  --cx-toast-fill: var(--cx-card);
+  border: 1px solid var(--cx-border-heavy) !important;
+  border-radius: 10px !important;
+  background: linear-gradient(90deg, var(--cx-toast-status) 3px, transparent 3px) border-box, var(--cx-toast-fill) border-box !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 12px 28px -10px rgba(0, 0, 0, 0.2) !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: var(--cx-ink) !important;
+  font-family: var(--cx-font);
+  font-variant-numeric: tabular-nums;
+}
+
+html.codex-skin.dark [data-slot="toast-viewport"] > [role] {
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), 0 16px 36px -10px rgba(0, 0, 0, 0.7) !important;
+}
+
+/* Low memory, low disk, a frozen host, failed snoozes: amber. */
+html.codex-skin [data-slot="toast-viewport"] > [role][data-type="warning"] {
+  --cx-toast-status: var(--cx-amber);
+  --cx-toast-icon: var(--cx-amber-text);
+  --cx-toast-fill: color-mix(in srgb, var(--cx-amber) 3%, var(--cx-card));
+}
+
+html.codex-skin [data-slot="toast-viewport"] > [role][data-type="error"] {
+  --cx-toast-status: var(--cx-danger);
+  --cx-toast-icon: var(--cx-danger);
+  --cx-toast-fill: color-mix(in srgb, var(--cx-danger) 4%, var(--cx-card));
+}
+
+html.codex-skin [data-slot="toast-viewport"] > [role][data-type="success"] {
+  --cx-toast-status: var(--cx-success);
+  --cx-toast-icon: var(--cx-success);
+  --cx-toast-fill: color-mix(in srgb, var(--cx-success) 3%, var(--cx-card));
+}
+
+/* Content: 16px after the rail, room on the right for the close key. */
+html.codex-skin [data-slot="toast-viewport"] > [role] > :has(> div > div > [data-slot="toast-title"]) {
+  padding: 12px 40px 12px 16px !important;
+  gap: 10px 12px !important;
+}
+
+/* An action next to a long description squeezes it into a narrow column: when there is a
+ * description and an action row, the actions go on their own row, right-aligned. */
+html.codex-skin [data-slot="toast-viewport"] > [role] > :has(> div > [data-slot="toast-description"]):has([data-slot="toast-action"], > div > [data-slot="button"]) {
+  flex-direction: column !important;
+  align-items: stretch !important;
+}
+
+html.codex-skin [data-slot="toast-viewport"] > [role] > :has(> div > [data-slot="toast-description"]) > div:has(> :is([data-slot="toast-action"], [data-slot="button"])) {
+  justify-content: flex-end;
+}
+
+html.codex-skin [data-slot="toast-viewport"] [data-slot="toast-title"] {
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  line-height: 18px !important;
+  letter-spacing: -0.005em;
+  color: var(--cx-ink) !important;
+}
+
+html.codex-skin [data-slot="toast-viewport"] [data-slot="toast-description"] {
+  margin-top: 2px;
+  font-size: 12.5px !important;
+  line-height: 18px !important;
+  color: var(--cx-text-secondary) !important;
+}
+
+html.codex-skin [data-slot="toast-viewport"] [data-slot="toast-icon"] {
+  height: 18px !important;
+  color: var(--cx-toast-icon);
+}
+
+html.codex-skin [data-slot="toast-viewport"] [data-slot="toast-icon"] svg {
+  width: 14px !important;
+  height: 18px !important;
+  color: var(--cx-toast-icon) !important;
+}
+
+/* Keys: the main action and T3's secondary buttons ("Dismiss"), bordered like banner keys. */
+html.codex-skin [data-slot="toast-viewport"] :is([data-slot="toast-action"], [data-slot="button"]):is(button, a):not(:has(> svg:only-child)) {
+  height: 26px !important;
+  padding: 0 10px !important;
+  border: 1px solid var(--cx-border-heavy) !important;
+  border-radius: 6px !important;
+  background: var(--cx-tint-2) !important;
+  box-shadow: none !important;
+  font: 500 12px/1 var(--cx-font) !important;
+  color: var(--cx-ink) !important;
+  transition: background-color 120ms ease, border-color 120ms ease, scale 120ms ease;
+}
+
+html.codex-skin [data-slot="toast-viewport"] :is([data-slot="toast-action"], [data-slot="button"]):is(button, a):not(:has(> svg:only-child))::before {
+  border-radius: 5px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+html.codex-skin [data-slot="toast-viewport"] :is([data-slot="toast-action"], [data-slot="button"]):is(button, a):not(:has(> svg:only-child)):is(:hover, [data-pressed]) {
+  border-color: color-mix(in srgb, var(--cx-ink) 26%, transparent) !important;
+  background: var(--cx-tint-3) !important;
+}
+
+/* Icon buttons in the content (copy the error): a square 26px key, no fill until hovered. */
+html.codex-skin [data-slot="toast-viewport"] [role] > div:not(:has(> [data-slot="toast-close"])) button:has(> svg:only-child) {
+  width: 26px !important;
+  height: 26px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--cx-text-tertiary) !important;
+}
+
+html.codex-skin [data-slot="toast-viewport"] [role] > div:not(:has(> [data-slot="toast-close"])) button:has(> svg:only-child):hover {
+  background: var(--cx-tint-2) !important;
+  color: var(--cx-ink) !important;
+}
+
+/* Close: inside the card's top-right corner instead of a round chip hanging off it. */
+html.codex-skin [data-slot="toast-viewport"] [role] > div:has(> [data-slot="toast-close"]) {
+  top: 8px !important;
+  right: 8px !important;
+}
+
+html.codex-skin [data-slot="toast-viewport"] [data-slot="toast-close"] {
+  width: 22px !important;
+  height: 22px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  color: var(--cx-text-tertiary) !important;
+}
+
+html.codex-skin [data-slot="toast-viewport"] [data-slot="toast-close"]:hover {
+  background: var(--cx-tint-2) !important;
+  color: var(--cx-ink) !important;
+}
+
+/* ---------- Host pressure notice ----------
+ * The sidebar's "low on memory" / "almost out of disk space" / "overloaded" notice: T3 draws it
+ * as a translucent amber outline pill, so the thread list shows through it. Here it is the same
+ * opaque instrument card as the toasts, with the amber rail. */
+html.codex-skin [data-host-pressure] {
+  height: 32px !important;
+  padding: 0 32px 0 13px !important;
+  gap: 8px !important;
+  border: 1px solid var(--cx-border-heavy) !important;
+  border-radius: 8px !important;
+  background: linear-gradient(90deg, var(--cx-amber) 3px, transparent 3px) border-box, color-mix(in srgb, var(--cx-amber) 3%, var(--cx-card)) border-box !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+  font: 500 12.5px/1 var(--cx-font) !important;
+  color: var(--cx-ink) !important;
+}
+
+html.codex-skin [data-host-pressure]::before {
+  background: transparent !important;
+}
+
+html.codex-skin [data-host-pressure] > svg {
+  width: 14px !important;
+  height: 14px !important;
+  margin: 0 !important;
+  color: var(--cx-amber-text) !important;
+}
+
+html.codex-skin [data-host-pressure]:is(:hover, [aria-expanded="true"]) {
+  background: linear-gradient(90deg, var(--cx-amber) 3px, transparent 3px) border-box, linear-gradient(var(--cx-tint-2), var(--cx-tint-2)) border-box, color-mix(in srgb, var(--cx-amber) 3%, var(--cx-card)) border-box !important;
+}
+
+html.codex-skin .group\/host-pressure [aria-label="Dismiss notice"] {
+  width: 22px !important;
+  height: 22px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--cx-text-tertiary) !important;
+}
+
+html.codex-skin .group\/host-pressure [aria-label="Dismiss notice"]:hover {
+  background: var(--cx-tint-2) !important;
+  color: var(--cx-ink) !important;
+}
+
 /* ---------- Pending question ----------
  * Scoped to a drawer that holds a question (T3's collapse toggle), so approvals and banners that
  * share the drawer keep their own layout. Reads top to bottom as header, question, answers: each
@@ -1921,11 +2116,20 @@ html.codex-skin:not([data-cx-details]) {
 }
 
 /* ---------- Inline HTML renders ----------
- * Frames take their measured height (set by codex.js) instead of T3's stored cap.
+ * Frames take their measured height (set by codex.js) instead of T3's caps (2000px stored,
+ * 20000px measured). No max-height anywhere, so a tall render never scrolls or gets cut off.
  */
 
 html.codex-skin [data-cx-frame-height] {
   height: var(--cx-frame-height) !important;
+  max-height: none !important;
+  overflow: visible;
+}
+
+html.codex-skin [data-cx-frame-height] iframe.size-full {
+  height: 100% !important;
+  min-height: var(--cx-frame-height);
+  max-height: none !important;
 }
 
 /* ---------- Full-screen viewer ----------
@@ -2050,9 +2254,9 @@ html.codex-skin [data-timeline-row-kind] img:not(a img, button img) {
 
 /* Working threads popover, opened from the rail's working badge. */
 html.codex-skin .cx-working-menu {
-  width: 320px;
-  max-width: 320px;
-  max-height: min(420px, calc(100vh - 16px));
+  width: 344px;
+  max-width: 344px;
+  max-height: min(560px, calc(100vh - 16px));
   overflow-y: auto;
   transform-origin: left bottom;
 }
@@ -2158,11 +2362,84 @@ html.codex-skin .cx-working-item[aria-current="true"] .cx-working-title::after {
   }
 }
 
-/* Codex skin popover (rail button above Settings): version, update status, actions. */
-html.codex-skin .cx-skin-menu {
-  width: 264px;
-  max-width: 264px;
-  transform-origin: left bottom;
+/* Subthreads: compact rows hanging from a line under the parent's icon. Level 0's line runs down
+ * the icon's centre (10px padding + half of 20px); deeper lines run under the parent's title. */
+html.codex-skin .cx-working-menu .cx-menu-item.cx-working-sub {
+  position: relative;
+  min-height: 32px;
+  gap: 10px;
+  padding: 5px 10px 5px calc(40px + (var(--cx-depth, 1) - 1) * 18px);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+html.codex-skin .cx-working-sub > .cx-working-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--cx-text-secondary);
+  font-weight: 400;
+}
+
+html.codex-skin .cx-working-sub:is(:hover, :focus-visible, [aria-current="true"]) > .cx-working-title {
+  color: var(--cx-ink);
+}
+
+html.codex-skin .cx-working-sub > .cx-working-time {
+  color: var(--cx-text-tertiary);
+  font-size: 12px;
+}
+
+html.codex-skin .cx-working-sub[aria-current="true"] > .cx-working-title::after,
+html.codex-skin .cx-working-sub > .cx-working-time:not(:empty)::before {
+  content: none;
+}
+
+html.codex-skin .cx-working-line {
+  --cx-x: calc(20px + min(var(--cx-level), 1) * 4px + var(--cx-level) * 18px);
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--cx-x);
+  width: 1px;
+  background: var(--cx-border-heavy);
+  pointer-events: none;
+}
+
+/* ├ : the line goes through, the elbow branches off. └ : the line ends at the elbow. */
+html.codex-skin .cx-working-line.is-elbow::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 1px;
+  width: 11px;
+  height: 1px;
+  background: var(--cx-border-heavy);
+}
+
+html.codex-skin .cx-working-sub[data-last="true"] > .cx-working-line.is-elbow {
+  bottom: calc(50% - 1px);
+}
+
+html.codex-skin .cx-working-sub[data-last="true"] > .cx-working-line.is-elbow::after {
+  top: auto;
+  bottom: 0;
+}
+
+/* The first subthread's line reaches up to just below the parent's icon. */
+html.codex-skin .cx-working-item[data-group="true"] + .cx-working-sub > .cx-working-line::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 1px;
+  height: 9px;
+  background: var(--cx-border-heavy);
+}
+
+/* A little air around each parent with its subthreads, so groups read at a glance. */
+html.codex-skin .cx-working-sub + .cx-working-item:not(.cx-working-sub),
+html.codex-skin .cx-working-item:not(.cx-working-sub) + .cx-working-item[data-group="true"] {
+  margin-top: 8px;
 }
 
 html.codex-skin .cx-menu-note {
@@ -2170,70 +2447,6 @@ html.codex-skin .cx-menu-note {
   flex-direction: column;
   gap: 2px;
   padding: 2px 10px 8px;
-}
-
-html.codex-skin .cx-skin-headline {
-  color: var(--cx-ink);
-  font-size: 13px;
-  font-weight: 550;
-}
-
-html.codex-skin .cx-menu-note[data-state="pending"] .cx-skin-headline {
-  color: var(--cx-highlight);
-}
-
-html.codex-skin .cx-menu-note[data-state="error"] .cx-skin-headline {
-  color: var(--cx-warning);
-}
-
-html.codex-skin .cx-skin-detail {
-  color: var(--cx-text-secondary);
-  font-size: 12px;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-html.codex-skin .cx-skin-news {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  margin: 4px 0 2px;
-  padding: 0;
-  list-style: none;
-  color: var(--cx-ink);
-  font-size: 12.5px;
-  line-height: 1.35;
-}
-
-html.codex-skin .cx-skin-news li {
-  position: relative;
-  padding-left: 12px;
-}
-
-html.codex-skin .cx-skin-news li::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 0.6em;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--cx-text-tertiary);
-}
-
-html.codex-skin .cx-skin-news .cx-skin-news-more {
-  color: var(--cx-text-tertiary);
-}
-
-html.codex-skin .cx-skin-news .cx-skin-news-more::before {
-  display: none;
-}
-
-html.codex-skin .cx-skin-version {
-  margin-top: 4px;
-  color: var(--cx-text-tertiary);
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Update waiting: a small lilac dot on the rail button. */
@@ -2341,10 +2554,6 @@ html.codex-skin .cx-stop-steer[data-state="error"] {
   to {
     opacity: 0.3;
   }
-}
-
-html.codex-skin .cx-skin-news[hidden] {
-  display: none;
 }
 
 
@@ -2553,6 +2762,9 @@ html.codex-skin .cx-field {
   width: 100%;
   height: 100%;
   pointer-events: none;
+  /* The canvas maps 1:1 to device pixels; if the compositor ever has to scale it (a scale above
+   * 3x), whole pixels keep the dots crisp instead of a blurred, beating grid. */
+  image-rendering: pixelated;
   opacity: 0;
   transition: opacity 600ms ease;
 }
@@ -2663,6 +2875,12 @@ html.codex-skin .cx-working-item > .cx-working-spinner {
   animation-delay: var(--cx-spin-delay, 0ms);
 }
 
+/* Waiting on subthreads: active, at a slower beat, like the sidebar rows. */
+html.codex-skin .cx-working-item[data-waiting="true"] > .cx-working-spinner {
+  animation-duration: 1440ms;
+  opacity: 0.6;
+}
+
 html.codex-skin .cx-menu-title {
   font: 500 10.5px/1.4 var(--cx-mono);
   letter-spacing: 0.12em;
@@ -2672,14 +2890,6 @@ html.codex-skin .cx-menu-title {
 /* T3 paints the sidebar toggle white (made for a dark title bar); follow the theme. */
 html.codex-skin [data-slot="sidebar-trigger"] {
   color: var(--cx-text-secondary) !important;
-}
-
-/* Skin menu: its name in the dot-matrix face. */
-html.codex-skin .cx-skin-menu .cx-menu-title {
-  font: 800 15px/1.2 var(--cx-led);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--cx-ink);
 }
 
 /* ---------- Pixel field: sidebar, as designed ----------
@@ -3234,10 +3444,13 @@ html.codex-skin [data-slot="sidebar"] [data-slot="sidebar-footer"] .cx-rail-proj
   gap: 8px !important;
 }
 
+/* The padding gives the working badge (4px past the tile, plus its 2px cut-out ring) room inside
+ * the scroll box, so it never counts as overflow or gets clipped; the matching negative margin
+ * keeps the tiles where they were. */
 html.codex-skin .cx-rail-scroll {
   gap: 8px !important;
-  margin: 0 -10px !important;
-  padding: 0 10px !important;
+  margin: -4px -10px -8px !important;
+  padding: 4px 10px 8px !important;
 }
 
 /* Send / stop: an 8px-radius square filled with ink, as designed. */
@@ -3531,4 +3744,955 @@ html.codex-skin .cx-row[data-busy="waiting"] .cx-row-end .cx-led {
 html.codex-skin .cx-row[data-busy="waiting"]::after {
   animation-duration: 3.6s;
   opacity: 0.6;
+}
+
+/* ---------- T3 Vulcan: live settings ----------
+ * Root attributes written by codex.js from the Control Center (Ctrl+Alt+V), all live.
+ */
+
+/* Accent LED: the one colour that lights what is alive or chosen. */
+html.codex-skin[data-cx-accent="phosphor"] {
+  --cx-amber: #0f9d68;
+  --cx-amber-text: #0a7a51;
+  --cx-on-amber: #ffffff;
+  --cx-selection: rgba(15, 157, 104, 0.18);
+}
+html.codex-skin.dark[data-cx-accent="phosphor"] {
+  --cx-amber: #34d399;
+  --cx-amber-text: #6ee7b7;
+  --cx-on-amber: #0b0b0c;
+  --cx-selection: rgba(52, 211, 153, 0.24);
+}
+html.codex-skin[data-cx-accent="cyan"] {
+  --cx-amber: #0891b2;
+  --cx-amber-text: #0e7490;
+  --cx-on-amber: #ffffff;
+  --cx-selection: rgba(8, 145, 178, 0.18);
+}
+html.codex-skin.dark[data-cx-accent="cyan"] {
+  --cx-amber: #22d3ee;
+  --cx-amber-text: #67e8f9;
+  --cx-on-amber: #0b0b0c;
+  --cx-selection: rgba(34, 211, 238, 0.24);
+}
+html.codex-skin[data-cx-accent="crimson"] {
+  --cx-amber: #d92d4b;
+  --cx-amber-text: #be123c;
+  --cx-on-amber: #ffffff;
+  --cx-selection: rgba(217, 45, 75, 0.16);
+}
+html.codex-skin.dark[data-cx-accent="crimson"] {
+  --cx-amber: #f43f5e;
+  --cx-amber-text: #fb7185;
+  --cx-on-amber: #0b0b0c;
+  --cx-selection: rgba(244, 63, 94, 0.26);
+}
+html.codex-skin[data-cx-accent="mono"] {
+  --cx-amber: #3f3f46;
+  --cx-amber-text: #3f3f46;
+  --cx-on-amber: #ffffff;
+  --cx-selection: rgba(63, 63, 70, 0.16);
+}
+html.codex-skin.dark[data-cx-accent="mono"] {
+  --cx-amber: #d4d4d8;
+  --cx-amber-text: #e4e4e7;
+  --cx-on-amber: #0b0b0c;
+  --cx-selection: rgba(212, 212, 216, 0.22);
+}
+
+/* Field intensity: read by the worker through --cx-field-alpha. */
+html.codex-skin[data-cx-field-intensity="subtle"] { --cx-field-alpha: 0.34; }
+html.codex-skin.dark[data-cx-field-intensity="subtle"] { --cx-field-alpha: 0.62; }
+html.codex-skin[data-cx-field-intensity="balanced"] { --cx-field-alpha: 0.5; }
+html.codex-skin.dark[data-cx-field-intensity="balanced"] { --cx-field-alpha: 1; }
+html.codex-skin[data-cx-field-intensity="vivid"] { --cx-field-alpha: 0.72; }
+html.codex-skin.dark[data-cx-field-intensity="vivid"] { --cx-field-alpha: 1.35; }
+
+/* Field off: no canvas at all (the worker is stopped too). */
+html.codex-skin[data-cx-field="off"] .cx-field {
+  display: none;
+}
+
+/* Checkout strip below the composer: the same tucked-under geometry T3 Vulcan uses while a
+ * drawer sits above the composer. */
+html.codex-skin[data-cx-strip="below"] [data-slot="composer-shell"] {
+  flex-direction: column;
+}
+
+html.codex-skin[data-cx-strip="below"] [data-slot="composer-context-strip"] {
+  margin: -20px auto 0 !important;
+  padding: 23px 8px 3px !important;
+  border-radius: 0 0 14px 14px;
+}
+
+/* ---------- T3 Vulcan: waiting on you ----------
+ * A thread asking for approval or input: a bright dot with a slow accent pulse, at the tile's
+ * top-right corner (the working count sits bottom-right on project tiles).
+ */
+html.codex-skin .cx-rail-alert {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cx-ink);
+  box-shadow: 0 0 0 2px var(--cx-canvas);
+  pointer-events: none;
+}
+
+html.codex-skin .cx-rail-alert[hidden] {
+  display: none;
+}
+
+html.codex-skin .cx-rail-alert::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--cx-amber) 70%, transparent);
+  animation: cx-alert-pulse 1.8s ease-out infinite;
+}
+
+@keyframes cx-alert-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--cx-amber) 70%, transparent); }
+  70%, 100% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--cx-amber) 0%, transparent); }
+}
+
+/* Working button: its count chip is top-right, so the dot goes bottom-right. */
+html.codex-skin .cx-rail-working .cx-rail-alert {
+  top: auto;
+  bottom: 1px;
+}
+
+/* Nothing running, only threads waiting on you: the loop rests and the chip turns to ink. */
+html.codex-skin .cx-rail-working[data-idle="true"] .cx-rail-spinner {
+  animation: none;
+  opacity: 0.45;
+}
+
+html.codex-skin .cx-rail-working[data-idle="true"] .cx-rail-count {
+  background: var(--cx-ink);
+  color: var(--cx-ink-inverse);
+}
+
+html.codex-skin .cx-rail-working[data-idle="true"] .cx-rail-alert {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.codex-skin .cx-rail-alert::after {
+    animation: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--cx-amber) 45%, transparent);
+  }
+}
+
+/* Popover section labels ("Waiting on you", "2 threads working"). */
+html.codex-skin .cx-menu-heading {
+  padding: 8px 10px 4px;
+  color: var(--cx-text-tertiary);
+  font: 500 10.5px/14px var(--cx-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+html.codex-skin .cx-menu-heading:first-child {
+  padding-top: 6px;
+}
+
+html.codex-skin .cx-menu-item + .cx-menu-heading {
+  margin-top: 6px;
+  border-top: 1px solid var(--cx-border);
+  padding-top: 10px;
+}
+
+html.codex-skin .cx-attention-kind {
+  color: var(--cx-amber-text);
+}
+
+html.codex-skin .cx-working-project:not(:empty) + .cx-attention-kind::before {
+  content: "·";
+  margin-right: 6px;
+  color: var(--cx-text-tertiary);
+}
+
+html.codex-skin .cx-attention-item > .cx-attention-dot {
+  position: relative;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--cx-ink);
+}
+
+html.codex-skin .cx-attention-item > .cx-attention-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  animation: cx-alert-pulse 1.8s ease-out infinite;
+}
+
+/* More menu: the T3 Vulcan entry, with a small tag when an update waits. */
+html.codex-skin .cx-menu-item .cx-menu-tag {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--cx-amber) 16%, transparent);
+  color: var(--cx-amber-text);
+  font: 600 10px/14px var(--cx-mono);
+  font-style: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---------- T3 Vulcan Control Center ----------
+ * A centered instrument panel: Doto name plate, Geist labels, Geist Mono eyebrows and values,
+ * hairline dividers. Opaque, crisp, no glass.
+ */
+html.codex-skin {
+  --cx-vulcan-scrim: rgba(18, 18, 16, 0.22);
+  --cx-vulcan-shadow: 0 0 0 1px rgba(0, 0, 0, 0.02), 0 2px 6px rgba(0, 0, 0, 0.05), 0 24px 64px rgba(0, 0, 0, 0.16);
+  --cx-vulcan-control: #f1f1ee;
+}
+
+html.codex-skin.dark {
+  --cx-vulcan-scrim: rgba(0, 0, 0, 0.5);
+  --cx-vulcan-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 2px 6px rgba(0, 0, 0, 0.3), 0 28px 72px rgba(0, 0, 0, 0.55);
+  --cx-vulcan-control: #0f0f10;
+}
+
+html:not(.codex-skin) .cx-vulcan-backdrop {
+  display: none;
+}
+
+html.codex-skin .cx-vulcan-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483002;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--cx-vulcan-scrim);
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+html.codex-skin .cx-vulcan-backdrop.is-open {
+  opacity: 1;
+}
+
+/* Closing: the fading backdrop never swallows the next click. */
+html.codex-skin .cx-vulcan-backdrop:not(.is-open) {
+  pointer-events: none;
+}
+
+html.codex-skin .cx-vulcan-modal {
+  display: flex;
+  flex-direction: column;
+  width: 448px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 48px);
+  overflow: hidden;
+  border: 1px solid var(--cx-border-heavy);
+  border-radius: 14px;
+  background: var(--cx-popover);
+  box-shadow: var(--cx-vulcan-shadow);
+  color: var(--cx-ink);
+  font: 13px/18px var(--cx-font);
+  opacity: 0;
+  transform: translateY(6px) scale(0.985);
+  transition: opacity 160ms ease, transform 220ms var(--cx-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+html.codex-skin .cx-vulcan-backdrop.is-open .cx-vulcan-modal {
+  opacity: 1;
+  transform: none;
+}
+
+html.codex-skin .cx-vulcan-modal:focus {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.codex-skin .cx-vulcan-backdrop,
+  html.codex-skin .cx-vulcan-modal {
+    transition: opacity 1ms;
+    transform: none;
+  }
+}
+
+html.codex-skin .cx-vulcan-modal :is(button) {
+  font-family: inherit;
+}
+
+html.codex-skin .cx-vulcan-modal :focus-visible {
+  outline: 2px solid var(--cx-amber);
+  outline-offset: 1px;
+}
+
+/* Header: the name plate, the version, then appearance and close. */
+html.codex-skin .cx-vulcan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 14px 12px 18px;
+  border-bottom: 1px solid var(--cx-border);
+}
+
+html.codex-skin .cx-vulcan-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+html.codex-skin .cx-vulcan-brand h2 {
+  margin: 0;
+  color: var(--cx-ink);
+  font: 800 16px/1 var(--cx-led);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+html.codex-skin .cx-vulcan-version {
+  padding: 2px 6px;
+  border: 1px solid var(--cx-border-heavy);
+  border-radius: 5px;
+  color: var(--cx-text-secondary);
+  font: 500 10.5px/13px var(--cx-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+html.codex-skin .cx-vulcan-head-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+html.codex-skin .cx-vulcan-close {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--cx-text-secondary);
+  cursor: pointer;
+}
+
+html.codex-skin .cx-vulcan-close svg {
+  width: 15px;
+  height: 15px;
+}
+
+html.codex-skin .cx-vulcan-close:hover {
+  background: var(--cx-tint-2);
+  color: var(--cx-ink);
+}
+
+html.codex-skin .cx-vulcan-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 18px 6px;
+  scrollbar-width: thin;
+}
+
+/* Updates strip: one quiet instrument row, or a card with an accent rail when a version waits. */
+html.codex-skin .cx-vulcan-update {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--cx-border);
+  border-radius: 10px;
+  background: var(--cx-vulcan-control);
+}
+
+html.codex-skin .cx-vulcan-update-led {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cx-text-tertiary);
+}
+
+html.codex-skin .cx-vulcan-update[data-tone="ok"] .cx-vulcan-update-led {
+  background: var(--cx-success);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--cx-success) 60%, transparent);
+}
+
+html.codex-skin .cx-vulcan-update[data-tone="warn"] .cx-vulcan-update-led {
+  background: var(--cx-warning);
+}
+
+html.codex-skin .cx-vulcan-update:is([data-tone="busy"], [data-tone="pending"]) .cx-vulcan-update-led {
+  background: var(--cx-amber);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--cx-amber) 70%, transparent);
+}
+
+html.codex-skin .cx-vulcan-update[data-tone="busy"] .cx-vulcan-update-led {
+  animation: cx-vulcan-blink 900ms steps(2, jump-none) infinite;
+}
+
+@keyframes cx-vulcan-blink {
+  50% { opacity: 0.25; }
+}
+
+html.codex-skin .cx-vulcan-update-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--cx-text-secondary);
+  font: 500 11.5px/16px var(--cx-mono);
+}
+
+html.codex-skin .cx-vulcan-update-text .cx-vulcan-update-headline {
+  color: var(--cx-ink);
+}
+
+html.codex-skin .cx-vulcan-update-text .cx-vulcan-update-detail::before {
+  content: "·";
+  margin: 0 6px;
+  color: var(--cx-text-tertiary);
+}
+
+/* A setup hint is a sentence: its own line, in the UI face. */
+html.codex-skin .cx-vulcan-update[data-tone="warn"] .cx-vulcan-update-detail {
+  display: block;
+  margin-top: 1px;
+  font: 12px/16px var(--cx-font);
+  overflow-wrap: anywhere;
+}
+
+html.codex-skin .cx-vulcan-update[data-tone="warn"] .cx-vulcan-update-detail::before {
+  display: none;
+}
+
+html.codex-skin .cx-vulcan-update-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+html.codex-skin .cx-vulcan-micro {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--cx-border-heavy);
+  border-radius: 6px;
+  background: var(--cx-popover);
+  color: var(--cx-ink);
+  font: 500 11.5px/22px var(--cx-font);
+  cursor: pointer;
+}
+
+html.codex-skin .cx-vulcan-micro:hover:not(:disabled) {
+  background: var(--cx-tint-2);
+}
+
+html.codex-skin .cx-vulcan-micro:disabled {
+  color: var(--cx-text-tertiary);
+  cursor: default;
+}
+
+html.codex-skin .cx-vulcan-update[data-tone="pending"] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 12px 12px 12px 15px;
+  border-color: var(--cx-border-heavy);
+  background: linear-gradient(90deg, var(--cx-amber) 3px, transparent 3px) border-box, color-mix(in srgb, var(--cx-amber) 4%, var(--cx-card)) border-box;
+}
+
+html.codex-skin .cx-vulcan-update-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+html.codex-skin .cx-vulcan-update-head .cx-vulcan-update-headline {
+  color: var(--cx-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+html.codex-skin .cx-vulcan-update-head .cx-vulcan-update-detail {
+  margin-left: auto;
+  color: var(--cx-text-tertiary);
+  font: 500 11px/16px var(--cx-mono);
+  white-space: nowrap;
+}
+
+html.codex-skin .cx-vulcan-news {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0 0 0 14px;
+  list-style: none;
+  color: var(--cx-row-text);
+  font-size: 12.5px;
+  line-height: 17px;
+}
+
+html.codex-skin .cx-vulcan-news li {
+  position: relative;
+  padding-left: 12px;
+}
+
+html.codex-skin .cx-vulcan-news li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: var(--cx-text-tertiary);
+}
+
+html.codex-skin .cx-vulcan-news li.is-more {
+  color: var(--cx-text-tertiary);
+}
+
+html.codex-skin .cx-vulcan-news li.is-more::before {
+  display: none;
+}
+
+html.codex-skin .cx-vulcan-update[data-tone="pending"] .cx-vulcan-update-actions {
+  gap: 6px;
+  padding-left: 14px;
+}
+
+html.codex-skin .cx-vulcan-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--cx-border-heavy);
+  border-radius: 7px;
+  background: var(--cx-popover);
+  color: var(--cx-ink);
+  font: 500 12.5px/1 var(--cx-font);
+  cursor: pointer;
+}
+
+html.codex-skin .cx-vulcan-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+html.codex-skin .cx-vulcan-btn:hover {
+  background: var(--cx-tint-2);
+}
+
+html.codex-skin .cx-vulcan-btn.is-primary {
+  border-color: transparent;
+  background: var(--cx-amber);
+  color: var(--cx-on-amber);
+}
+
+html.codex-skin .cx-vulcan-btn.is-primary:hover {
+  background: color-mix(in srgb, var(--cx-amber) 88%, var(--cx-ink));
+}
+
+/* Sections: a mono eyebrow with a hairline running out to the edge, then hairline rows. */
+html.codex-skin .cx-vulcan-section {
+  margin-top: 16px;
+}
+
+html.codex-skin .cx-vulcan-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 2px;
+  color: var(--cx-text-tertiary);
+  font: 500 10.5px/14px var(--cx-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+html.codex-skin .cx-vulcan-eyebrow::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--cx-border);
+}
+
+html.codex-skin .cx-vulcan-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 0;
+}
+
+html.codex-skin .cx-vulcan-row + .cx-vulcan-row {
+  border-top: 1px solid var(--cx-border);
+}
+
+html.codex-skin .cx-vulcan-label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+html.codex-skin .cx-vulcan-label > span {
+  color: var(--cx-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+html.codex-skin .cx-vulcan-label > small {
+  color: var(--cx-text-tertiary);
+  font-size: 11px;
+  line-height: 15px;
+  letter-spacing: -0.008em;
+}
+
+html.codex-skin .cx-vulcan-row[data-disabled="true"] .cx-vulcan-label {
+  opacity: 0.5;
+}
+
+/* Segmented control: a recessed track; the chosen key is raised. */
+html.codex-skin .cx-vulcan-seg {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--cx-border);
+  border-radius: 8px;
+  background: var(--cx-vulcan-control);
+}
+
+html.codex-skin .cx-vulcan-seg > button {
+  position: relative;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cx-text-secondary);
+  font: 500 11.5px/24px var(--cx-font);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
+}
+
+html.codex-skin .cx-vulcan-seg > button:hover:not(:disabled) {
+  color: var(--cx-ink);
+}
+
+html.codex-skin .cx-vulcan-seg > button[aria-checked="true"] {
+  background: var(--cx-popover);
+  box-shadow: 0 0 0 1px var(--cx-border-heavy), 0 1px 2px rgba(0, 0, 0, 0.08);
+  color: var(--cx-ink);
+}
+
+html.codex-skin .cx-vulcan-seg > button:disabled {
+  cursor: default;
+}
+
+html.codex-skin .cx-vulcan-row[data-disabled="true"] .cx-vulcan-seg {
+  opacity: 0.45;
+}
+
+html.codex-skin .cx-vulcan-seg.is-compact > button {
+  height: 22px;
+  padding: 0 8px;
+  line-height: 22px;
+  font: 500 11px/22px var(--cx-mono);
+}
+
+/* Tactile switch: a recessed slot, a raised key that slides; lit in the accent when on. */
+html.codex-skin .cx-vulcan-switch {
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--cx-border-heavy);
+  border-radius: 10px;
+  background: var(--cx-track);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+html.codex-skin .cx-vulcan-switch > i {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 0 0 0.5px rgba(0, 0, 0, 0.08);
+  transition: transform 180ms var(--cx-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+html.codex-skin .cx-vulcan-switch[aria-checked="true"] {
+  border-color: transparent;
+  background: var(--cx-amber);
+}
+
+html.codex-skin .cx-vulcan-switch[aria-checked="true"] > i {
+  transform: translateX(14px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.codex-skin .cx-vulcan-switch > i {
+    transition: none;
+  }
+}
+
+/* Accent LEDs: a lens with its own glow; the chosen one gets a ring. */
+html.codex-skin .cx-vulcan-swatches {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+html.codex-skin .cx-vulcan-swatch {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px transparent;
+  cursor: pointer;
+  transition: box-shadow 120ms ease;
+}
+
+html.codex-skin .cx-vulcan-swatch > i {
+  --sw: var(--sw-light);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, #ffffff 45%, var(--sw)) 0, var(--sw) 55%);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sw) 70%, #000000), 0 0 6px color-mix(in srgb, var(--sw) 45%, transparent);
+}
+
+html.codex-skin.dark .cx-vulcan-swatch > i {
+  --sw: var(--sw-dark);
+}
+
+html.codex-skin .cx-vulcan-swatch:hover {
+  box-shadow: inset 0 0 0 1px var(--cx-border-heavy);
+}
+
+html.codex-skin .cx-vulcan-swatch[aria-checked="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--cx-ink);
+}
+
+/* Footer: shortcut hints and a quiet reset. */
+html.codex-skin .cx-vulcan-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 18px;
+  border-top: 1px solid var(--cx-border);
+}
+
+html.codex-skin .cx-vulcan-keys {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--cx-text-tertiary);
+  font: 500 10.5px/16px var(--cx-mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+html.codex-skin .cx-vulcan-keys kbd {
+  padding: 1px 4px;
+  border: 1px solid var(--cx-border-heavy);
+  border-radius: 4px;
+  background: var(--cx-vulcan-control);
+  color: var(--cx-text-secondary);
+  font: inherit;
+}
+
+html.codex-skin .cx-vulcan-reset {
+  flex: none;
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--cx-text-secondary);
+  font: 500 12px/26px var(--cx-font);
+  cursor: pointer;
+}
+
+html.codex-skin .cx-vulcan-reset:hover:not(:disabled) {
+  background: var(--cx-tint-2);
+  color: var(--cx-ink);
+}
+
+html.codex-skin .cx-vulcan-reset:disabled {
+  color: var(--cx-text-tertiary);
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* More menu: the T3 Vulcan entry icon reads as a control, not a page. */
+html.codex-skin .cx-vulcan-entry svg {
+  color: var(--cx-amber-text);
+}
+
+/* ---------- Thread switcher (Ctrl+Alt+J) ---------- */
+html:not(.codex-skin) .cx-switcher {
+  display: none;
+}
+
+html.codex-skin .cx-menu.cx-switcher {
+  left: 50%;
+  top: max(64px, 16vh);
+  width: 520px;
+  max-width: calc(100vw - 32px);
+  max-height: min(560px, calc(100vh - 96px));
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1), 0 24px 64px rgba(0, 0, 0, 0.32);
+  transform: translate(-50%, -6px) scale(0.985);
+  transform-origin: center top;
+}
+
+html.codex-skin .cx-menu.cx-switcher.is-open {
+  transform: translate(-50%, 0);
+}
+
+html.codex-skin .cx-switcher-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  height: 46px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--cx-border);
+  color: var(--cx-text-tertiary);
+}
+
+html.codex-skin .cx-switcher-search svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+html.codex-skin .cx-switcher-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--cx-ink);
+  font: 14px/20px var(--cx-font);
+}
+
+html.codex-skin .cx-switcher-search input::placeholder {
+  color: var(--cx-text-tertiary);
+}
+
+html.codex-skin .cx-switcher-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 6px 6px;
+}
+
+html.codex-skin .cx-switcher .cx-menu-item.cx-working-item {
+  position: relative;
+}
+
+html.codex-skin .cx-switcher .cx-menu-item:hover,
+html.codex-skin .cx-switcher .cx-menu-item:focus-visible {
+  background: transparent;
+}
+
+html.codex-skin .cx-switcher .cx-menu-item[data-active] {
+  background: color-mix(in srgb, var(--cx-amber) 11%, transparent);
+  box-shadow: inset 2px 0 0 var(--cx-amber);
+}
+
+/* 1–9 jump keys, at the row's right edge while the filter is empty. */
+html.codex-skin .cx-switcher .cx-menu-item[data-key]::after {
+  content: attr(data-key);
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  border: 1px solid var(--cx-border-heavy);
+  border-radius: 5px;
+  color: var(--cx-text-tertiary);
+  font: 500 10.5px/1 var(--cx-mono);
+}
+
+html.codex-skin .cx-switcher .cx-menu-item[data-active][data-key]::after {
+  border-color: color-mix(in srgb, var(--cx-amber) 55%, transparent);
+  color: var(--cx-amber-text, var(--cx-amber));
+}
+
+html.codex-skin .cx-switcher-empty {
+  padding: 28px 16px;
+  color: var(--cx-text-tertiary);
+  font-size: 13px;
+  text-align: center;
+}
+
+html.codex-skin .cx-switcher-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  flex: none;
+  padding: 9px 16px;
+  border-top: 1px solid var(--cx-border);
+  color: var(--cx-text-tertiary);
+  font: 11px/16px var(--cx-mono);
+}
+
+html.codex-skin .cx-switcher[data-filtering] .cx-switcher-foot span:nth-child(3) {
+  display: none;
+}
+
+html.codex-skin .cx-switcher-foot kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  margin-right: 3px;
+  padding: 0 3px;
+  border: 1px solid var(--cx-border-heavy);
+  border-radius: 4px;
+  color: var(--cx-text-secondary);
+  font: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.codex-skin .cx-menu.cx-switcher {
+    transition: none;
+  }
 }

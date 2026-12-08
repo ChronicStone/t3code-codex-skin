@@ -1,11 +1,34 @@
 # Changelog
 
-Every release of the Codex skin, newest first. Versions follow [semantic versioning](https://semver.org):
+Every release of T3 Vulcan (formerly the Codex skin), newest first. Versions follow [semantic versioning](https://semver.org):
 a **patch** (1.4.1) fixes something, a **minor** (1.5.0) adds something, and a **major** (2.0.0) needs you
 to do something by hand, such as re-running the setup.
 
-The skin's menu (the palette button at the bottom of the rail) shows the version you run, and the
-entries below when an update is waiting.
+The T3 Vulcan panel (Ctrl+Alt+V, More > T3 Vulcan, or right-click Settings) shows the version you
+run, and the entries below when an update is waiting.
+
+## 1.6.0 (2026-12-08)
+
+- **T3 Vulcan**: the skin has a name, and a settings panel. Open it with Ctrl+Alt+V, More > T3
+  Vulcan, or a right-click on Settings. It shows your version and updates, and every setting
+  applies instantly: Dark / Light, which threads count as active, what the badges count, the LED
+  field, the accent colour and where the checkout strip sits. Reset puts everything back.
+- **Thread switcher**: Ctrl+Alt+J opens every thread waiting on you and every working thread, with
+  its subthreads. It opens on the thread that needs you, so Ctrl+Alt+J then Enter answers it.
+  Type to filter by title or project, 1-9 to jump.
+- **Waiting on you**: a project whose thread asks a question or needs an approval gets a dot on its
+  rail tile, and those threads come first in the working-threads list.
+- **Subthreads**: badges count threads, not their subthreads (switchable to count both), and the
+  working-threads list nests each subthread under its parent. A parent waiting on its
+  subthreads says "waiting · 2" on its row.
+- **Waiting threads**: choose whether a waiting thread counts as active: only while its
+  subthreads work (default), always, or never.
+- **LED field**: Animated, Still or Off, three intensities, and five accent colours (Vulcan Amber,
+  Phosphor, Signal Cyan, Studio Red, Monochrome).
+- **Toasts and the memory warning** use the same solid cards as the status banners.
+- **Fixes on Windows and scaled screens**: the dot field no longer disappears when the thread
+  details panel is closed, no longer shows straight seams at 125% or 150% scaling, and the last
+  project in the rail is no longer cut off.
 
 ## 1.5.0 (2026-12-03)
 

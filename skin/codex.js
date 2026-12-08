@@ -1,12 +1,12 @@
-// Codex skin for T3 Code: small DOM tweaks that CSS alone can't do.
-// Toggle the whole skin with Ctrl+Alt+K (remembered in localStorage).
+// T3 Vulcan (codex-skin) for T3 Code: small DOM tweaks that CSS alone can't do.
+// Toggle the whole skin with Ctrl+Alt+K (remembered in localStorage); Ctrl+Alt+V opens the T3 Vulcan Control Center; Ctrl+Alt+J opens the thread switcher.
 (() => {
   const STORAGE_KEY = "codex-skin:disabled";
   const root = document.documentElement;
 
   // One-time: follow the macOS appearance. Runs before T3's runtime reads the setting;
   // picking Light or Dark in Settings > Appearance afterwards sticks.
-  // Pixel field picks the appearance itself, never macOS: dark unless chosen otherwise from the
+  // T3 Vulcan picks the appearance itself, never macOS: dark unless chosen otherwise from the
   // rail menu. Written before T3's runtime reads its setting; switched live with a storage event.
   const APPEARANCE_KEY = "codex-skin:appearance";
   const T3_APPEARANCE_KEY = "t3code:theme-appearance-mode";
@@ -43,10 +43,71 @@
   } catch {}
   root.classList.toggle("codex-skin", !disabled);
 
+  // ---------- T3 Vulcan settings ----------
+  // Live preferences from the T3 Vulcan Control Center (Ctrl+Alt+V). Only values that differ
+  // from the defaults are stored; back at the defaults, the key is removed. Root attributes are
+  // written before the first paint so the accent, field and checkout strip never flash.
+  const SETTINGS_KEY = "codex-skin:settings";
+  const SETTING_CHOICES = {
+    waitingMode: ["subthreads", "always", "never"],
+    countSubthreads: ["top", "all"],
+    attentionBadges: [true, false],
+    rowSubthreadCount: [true, false],
+    fieldMode: ["animated", "still", "off"],
+    fieldIntensity: ["subtle", "balanced", "vivid"],
+    accent: ["amber", "phosphor", "cyan", "crimson", "mono"],
+    checkoutStrip: ["above", "below"],
+  };
+  const SETTING_DEFAULTS = Object.fromEntries(Object.entries(SETTING_CHOICES).map(([key, choices]) => [key, choices[0]]));
+  SETTING_DEFAULTS.fieldIntensity = "balanced";
+  const settings = { ...SETTING_DEFAULTS };
+  try {
+    const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? "{}");
+    for (const key in SETTING_CHOICES) if (saved && SETTING_CHOICES[key].includes(saved[key])) settings[key] = saved[key];
+  } catch {}
+  const settingsAtDefaults = () => Object.keys(SETTING_DEFAULTS).every((key) => settings[key] === SETTING_DEFAULTS[key]);
+
+  const applySettingAttrs = () => {
+    const attr = (name, value) => (value === null ? root.removeAttribute(name) : root.getAttribute(name) !== value && root.setAttribute(name, value));
+    attr("data-cx-field", settings.fieldMode === "animated" ? null : settings.fieldMode);
+    attr("data-cx-field-intensity", settings.fieldIntensity);
+    attr("data-cx-accent", settings.accent === SETTING_DEFAULTS.accent ? null : settings.accent);
+    attr("data-cx-strip", settings.checkoutStrip === "below" ? "below" : null);
+  };
+  applySettingAttrs();
+
+  // Every change takes effect now: root attributes, the LED field (alpha, tint, motion), the rail
+  // and rows (next frame), and the Control Center itself.
+  const setSettings = (next) => {
+    Object.assign(settings, next);
+    try {
+      if (settingsAtDefaults()) localStorage.removeItem(SETTINGS_KEY);
+      else {
+        const diff = Object.fromEntries(Object.keys(SETTING_DEFAULTS).filter((key) => settings[key] !== SETTING_DEFAULTS[key]).map((key) => [key, settings[key]]));
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(diff));
+      }
+    } catch {}
+    applySettingAttrs();
+    ensureField();
+    schedule();
+    syncVulcan();
+  };
+
   window.addEventListener("keydown", (event) => {
-    if (event.ctrlKey && event.altKey && event.code === "KeyK") {
+    // On Windows, AltGr arrives as Ctrl+Alt: AltGr+V types "@" on some layouts. Leave it alone.
+    if (!event.ctrlKey || !event.altKey || event.getModifierState?.("AltGraph")) return;
+    if (event.code === "KeyK") {
       event.preventDefault();
+      // Overlays go first: hidden by the skin's CSS, they would keep their key listeners.
+      closeVulcan();
+      closeSwitcher(false);
       setEnabled(!root.classList.contains("codex-skin"));
+    } else if (event.code === "KeyV" && root.classList.contains("codex-skin")) {
+      event.preventDefault();
+      toggleVulcan();
+    } else if (event.code === "KeyJ" && root.classList.contains("codex-skin")) {
+      event.preventDefault();
+      toggleSwitcher();
     }
   });
 
@@ -149,7 +210,7 @@
 
   // Route shortcuts.
   const ROUTE_ITEMS = [
-    // Pixel field keeps the rail to projects, work and Settings: scheduled tasks and archived
+    // T3 Vulcan keeps the rail to projects, work and Settings: scheduled tasks and archived
     // threads stay one click away in Settings.
   ];
 
@@ -418,15 +479,76 @@
     t.pendingSubagentRequest !== "approval" &&
     t.pendingSubagentRequest !== "user_input" &&
     !((t.pendingGuestMessageCount ?? 0) > 0) &&
-    WORKING_RUNTIME.has(t.runtime?.status);
+    WORKING_RUNTIME.has(t.runtime?.status) &&
+    // Waiting threads "Never" count: only a thread running its own turn does.
+    !(settings.waitingMode === "never" && (t.runtime?.status === "waiting" || t.blockedOnThreadWait === true));
 
-  // Active in the Pixel field sense: running itself, or waiting on work it started (a running
+  // Needs you: an approval or a question from the thread itself or one of its subagents.
+  const needsAttention = (t) =>
+    !t.archivedAt &&
+    Boolean(t.hasPendingApprovals || t.hasPendingUserInput || t.pendingSubagentRequest === "approval" || t.pendingSubagentRequest === "user_input");
+
+  // Parents are looked up by machine and id: ids alone could clash across linked machines, and
+  // T3's lineage carries the parent's id only (a subthread runs on its parent's machine).
+  const threadKey = (t, id = t.id) => `${t.environmentId}:${id}`;
+  const threadIndex = (threads) => new Map(threads.map((t) => [threadKey(t), t]));
+
+  // Subagents, side chats and workflow steps belong to their parent. A plain fork has a parent
+  // too, but T3 lists it as a thread of its own, so it counts as one here.
+  const isSubthread = (t) =>
+    Boolean(t.lineage?.parentThreadId) &&
+    (t.lineage.relationshipToParent === "subagent" || t.lineage.sideChat === true || t.lineage.workflowStep === true);
+
+  // A subthread's loaded ancestors, parent first. A missing parent falls back to the lineage's
+  // root. Threads caught in a lineage loop have no top, so each counts as its own.
+  const ancestorsOf = (thread, index) => {
+    const chain = [];
+    const seen = new Set([threadKey(thread)]);
+    for (let t = thread; isSubthread(t); ) {
+      const { parentThreadId, rootThreadId } = t.lineage;
+      const next = index.get(threadKey(t, parentThreadId)) ?? index.get(threadKey(t, rootThreadId));
+      if (!next) break;
+      if (seen.has(threadKey(next))) return [];
+      seen.add(threadKey(next));
+      chain.push(next);
+      t = next;
+    }
+    return chain;
+  };
+
+  // Active in the T3 Vulcan sense: running itself, or waiting on work it started (a running
   // subthread or pending background tasks). T3 labels the latter "Waiting"; it is still active.
-  const waitingOnWork = (t, busyParents) =>
-    !t.archivedAt && !threadWorking(t) && (busyParents.has(t.id) || (t.pendingBackgroundTasks?.length ?? 0) > 0);
-  const busyParentIds = (threads) => {
+  // The Control Center's "Waiting threads" setting widens this to every waiting thread
+  // ("always": blocked on another thread, a waiting runtime, or a row T3 labels "Waiting") or
+  // drops it ("never").
+  let waitingRowKeys = new Set();
+  const waitingOnWork = (t, busyParents) => {
+    if (settings.waitingMode === "never" || t.archivedAt || threadWorking(t)) return false;
+    if (busyParents.has(threadKey(t)) || (t.pendingBackgroundTasks?.length ?? 0) > 0) return true;
+    return (
+      settings.waitingMode === "always" &&
+      !needsAttention(t) &&
+      (t.blockedOnThreadWait === true || t.runtime?.status === "waiting" || waitingRowKeys.has(threadKey(t)))
+    );
+  };
+  // Sidebar cards whose T3 status label reads "Waiting" (aria-label "title, status, project").
+  const readWaitingRows = (index) => {
+    const keys = new Set();
+    if (settings.waitingMode !== "always") return keys;
+    for (const card of document.querySelectorAll('[data-testid="sidebar-row-card"][data-sidebar-row]')) {
+      const key = card.getAttribute("data-sidebar-row");
+      const thread = index.get(key);
+      if (thread && rowStatus(card, thread.title) === "Waiting") keys.add(key);
+    }
+    return keys;
+  };
+  // Every ancestor of a live thread, so a grandchild keeps the top-level thread active.
+  const busyParentIds = (threads, index = threadIndex(threads)) => {
     const ids = new Set();
-    for (const t of threads) if (threadWorking(t) && t.lineage?.parentThreadId) ids.add(t.lineage.parentThreadId);
+    for (const t of threads) {
+      const live = threadWorking(t) || (!t.archivedAt && (t.pendingBackgroundTasks?.length ?? 0) > 0);
+      if (live) for (const ancestor of ancestorsOf(t, index)) ids.add(threadKey(ancestor));
+    }
     return ids;
   };
 
@@ -475,9 +597,15 @@
   // Every project title in T3's store (empty when the store isn't reachable).
   let storeProjectNames = [];
 
-  // [{ project, title, path, snoozed, row? }], oldest run first.
+  // Top-level threads only: [{ project, title, path, snoozed, startedAt, waiting, children, row? }],
+  // oldest run first. A live subthread sits in its top-level thread's `children`, so counts
+  // never include it; one whose parents are gone or archived is listed as its own entry.
   let working = [];
   const workingByProject = new Map();
+  // Threads waiting on you (approval or input): [{ title, path, project, kind }], newest first.
+  let attention = [];
+  const attentionByProject = new Map();
+  let activeSubCount = new Map();
 
   // The name T3 shows for a store project. When the same repo is a project on several linked
   // machines, T3 merges them under the repo's "owner/name" (e.g. "acme/api"),
@@ -503,18 +631,82 @@
       migrateRailNames(data.projects, labels);
       const titles = new Map(data.projects.map((p, i) => [`${p.environmentId}:${p.id}`, labels[i]]));
       const started = (t) => Date.parse(t.latestRun?.startedAt ?? t.latestRun?.requestedAt ?? t.updatedAt) || 0;
-      const busyParents = busyParentIds(data.threads);
-      working = data.threads
-        .filter((t) => threadWorking(t) || waitingOnWork(t, busyParents))
-        .sort((a, b) => started(a) - started(b))
+      const index = threadIndex(data.threads);
+      waitingRowKeys = readWaitingRows(index);
+      const busyParents = busyParentIds(data.threads, index);
+      // A subthread's question also flags its parent (pendingSubagentRequest). List it once: the
+      // parent drops out when the subthread asking is itself listed.
+      const asking = data.threads.filter(needsAttention);
+      const askingKeys = new Set(asking.map((t) => threadKey(t)));
+      const relayers = new Set();
+      for (const t of asking) {
+        if (!t.hasPendingApprovals && !t.hasPendingUserInput) continue;
+        for (const ancestor of ancestorsOf(t, index)) {
+          const key = threadKey(ancestor);
+          if (askingKeys.has(key) && !ancestor.hasPendingApprovals && !ancestor.hasPendingUserInput) relayers.add(key);
+        }
+      }
+      attention = asking
+        .filter((t) => !relayers.has(threadKey(t)))
+        .sort((a, b) => (Date.parse(b.updatedAt) || 0) - (Date.parse(a.updatedAt) || 0))
         .map((t) => ({
-          project: titles.get(`${t.environmentId}:${t.projectId}`) ?? null,
           title: t.title,
           path: `/${encodeURIComponent(t.environmentId)}/${encodeURIComponent(t.id)}`,
-          snoozed: Date.parse(t.snoozedUntil ?? "") > Date.now(),
-          startedAt: started(t) || null,
+          project: titles.get(`${t.environmentId}:${t.projectId}`) ?? null,
+          kind: t.hasPendingApprovals || t.pendingSubagentRequest === "approval" ? "approval" : "input",
         }));
+      const active = data.threads
+        .filter((t) => threadWorking(t) || waitingOnWork(t, busyParents))
+        .sort((a, b) => started(a) - started(b));
+      const activeKeys = new Set(active.map((t) => threadKey(t)));
+      // "Never": a parent waiting on its subthreads doesn't count, but it is still listed (not
+      // counted) so its running subthreads stay under it instead of counting as threads.
+      const holders =
+        settings.waitingMode === "never"
+          ? data.threads.filter((t) => !t.archivedAt && busyParents.has(threadKey(t)) && !activeKeys.has(threadKey(t)))
+          : [];
+      const listed = holders.length ? [...active, ...holders].sort((a, b) => started(a) - started(b)) : active;
+      const listedKeys = new Set(listed.map((t) => threadKey(t)));
+      // Each listed thread goes under its nearest listed ancestor. The walk covers the whole
+      // chain, so an archived thread in the middle doesn't cut off the ones below it.
+      const tops = [];
+      const childrenOf = new Map();
+      for (const t of listed) {
+        const parent = ancestorsOf(t, index).find((ancestor) => listedKeys.has(threadKey(ancestor)));
+        if (!parent) tops.push(t);
+        else if (childrenOf.has(threadKey(parent))) childrenOf.get(threadKey(parent)).push(t);
+        else childrenOf.set(threadKey(parent), [t]);
+      }
+      const entryOf = (t) => ({
+        title: t.title,
+        path: `/${encodeURIComponent(t.environmentId)}/${encodeURIComponent(t.id)}`,
+        startedAt: started(t) || null,
+        waiting: waitingOnWork(t, busyParents) || !activeKeys.has(threadKey(t)),
+        counted: activeKeys.has(threadKey(t)),
+      });
+      // Tree order: each subthread, then its own. `rails[level]` says whether that level's line
+      // carries on below this row, so the popover can draw ├ or └ and stop it cleanly.
+      const descendants = (t, depth = 1, rails = []) =>
+        (childrenOf.get(threadKey(t)) ?? []).flatMap((child, i, siblings) => {
+          const own = [...rails, i < siblings.length - 1];
+          return [{ ...entryOf(child), depth, rails: own }, ...descendants(child, depth + 1, own)];
+        });
+      working = tops.map((t) => ({
+        ...entryOf(t),
+        project: titles.get(`${t.environmentId}:${t.projectId}`) ?? null,
+        snoozed: Date.parse(t.snoozedUntil ?? "") > Date.now(),
+        children: descendants(t),
+      }));
+      // Active subthreads under each active thread, for "waiting · N" on its sidebar row.
+      activeSubCount = new Map();
+      for (const t of listed) {
+        const n = descendants(t).filter((sub) => sub.counted).length;
+        if (n) activeSubCount.set(threadKey(t), n);
+      }
     } else {
+      waitingRowKeys = new Set();
+      attention = [];
+      activeSubCount = new Map();
       working = [...document.querySelectorAll('[data-testid^="sidebar-row-"]')]
         .filter(rowWorking)
         .map((row) => ({ project: rowProject(row), title: row.getAttribute("aria-label") ?? "", row }));
@@ -525,17 +717,33 @@
       if (!workingByProject.has(thread.project)) workingByProject.set(thread.project, []);
       workingByProject.get(thread.project).push(thread);
     }
+    attentionByProject.clear();
+    for (const thread of attention) {
+      if (thread.project === null) continue;
+      attentionByProject.set(thread.project, (attentionByProject.get(thread.project) ?? 0) + 1);
+    }
   };
+
+  // How many active threads a list stands for: top-level ones only, or ("With subthreads") each
+  // with its active subthreads too. The popover keeps the parent → subthreads tree either way.
+  const activeCount = (threads) => {
+    const own = (t) => (t.counted === false ? 0 : 1);
+    return settings.countSubthreads === "all"
+      ? threads.reduce((n, t) => n + own(t) + (t.children ?? []).reduce((m, sub) => m + own(sub), 0), 0)
+      : threads.reduce((n, t) => n + own(t), 0);
+  };
+  const shownAttention = () => (settings.attentionBadges ? attention : []);
 
   const openWorkingThread = (thread) => {
     if (thread.row?.isConnected) thread.row.click();
     else if (thread.path) navigate(thread.path);
   };
 
-  const projectTip = (name, threads = []) => {
-    if (threads.length === 0) return name;
+  const projectTip = (name, threads = [], alerts = 0) => {
+    const needs = alerts ? ` · ${alerts} needs input` : "";
+    if (threads.length === 0) return name + needs;
     const snoozed = threads.filter((thread) => thread.snoozed).length;
-    return `${name} · ${threads.length} working${snoozed ? ` (${snoozed} snoozed)` : ""}`;
+    return `${name} · ${activeCount(threads)} working${snoozed ? ` (${snoozed} snoozed)` : ""}${needs}`;
   };
 
   // ---------- Project catalog ----------
@@ -746,7 +954,7 @@
     button.className = "cx-rail-button cx-rail-project";
     button.dataset.project = name;
     button.innerHTML =
-      '<span class="cx-rail-avatar"></span><span class="cx-rail-project-badge" hidden><span class="cx-rail-project-count"></span></span>';
+      '<span class="cx-rail-avatar"></span><span class="cx-rail-project-badge" hidden><span class="cx-rail-project-count"></span></span><span class="cx-rail-alert" aria-hidden="true" hidden></span>';
     button.addEventListener("click", () => focusProject(name));
     button.addEventListener("contextmenu", (event) => {
       event.preventDefault();
@@ -772,7 +980,7 @@
       if (wrapper?.matches("span.relative") && wrapper.firstElementChild) wrapper.replaceWith(wrapper.firstElementChild);
     }
     const threads = workingByProject.get(name) ?? [];
-    const busy = threads.length;
+    const busy = activeCount(threads);
     const badge = button.querySelector(".cx-rail-project-badge");
     if (badge.hidden !== (busy === 0)) {
       badge.hidden = busy === 0;
@@ -780,7 +988,12 @@
     }
     setIfChanged(badge.firstChild, "textContent", busy > 9 ? "9+" : String(busy));
     setAttrIfChanged(button, "data-working", busy > 0 ? "true" : null);
-    const tip = projectTip(name, threads);
+    // Waiting on you: a dot at the top-right corner, clear of the count at the bottom-right.
+    const alerts = settings.attentionBadges ? attentionByProject.get(name) ?? 0 : 0;
+    const alert = button.querySelector(".cx-rail-alert");
+    if (alert) setIfChanged(alert, "hidden", alerts === 0);
+    setAttrIfChanged(button, "data-needs-input", alerts ? "true" : null);
+    const tip = projectTip(name, threads, alerts);
     setAttrIfChanged(button, "data-tip", tip);
     setAttrIfChanged(button, "aria-label", tip);
     setAttrIfChanged(button, "data-active", filter === name ? "true" : null);
@@ -806,10 +1019,15 @@
       return li;
     });
 
-  // Soft edges on the scrolling section, only on the sides that have more to show.
+  // Soft edges on the scrolling section, only on the sides that have more to show. A few pixels
+  // of overflow are not "more to show": fractional scales (Windows 125%) round scrollHeight up,
+  // and a fade there would cut the last tile and its badge in half.
+  const FADE_MIN_OVERFLOW = 6;
+  const FADE_EDGE = 4;
   const updateFades = (scroll) => {
-    const top = scroll.scrollTop > 1;
-    const bottom = scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 1;
+    const overflow = scroll.scrollHeight - scroll.clientHeight > FADE_MIN_OVERFLOW;
+    const top = overflow && scroll.scrollTop > FADE_EDGE;
+    const bottom = overflow && scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - FADE_EDGE;
     setAttrIfChanged(scroll, "data-fade", top && bottom ? "both" : top ? "top" : bottom ? "bottom" : null);
   };
 
@@ -967,7 +1185,8 @@
     menuAnchor = null;
   };
 
-  // entries: { label, icon, action, disabled }, { note: (div) => ... } (text only) or "separator".
+  // entries: { label, icon, action, disabled }, { note: (div) => ... } (text only),
+  // { heading } (a mono section label) or "separator".
   const openMenu = (anchor, title, entries, variant = "") => {
     closeMenu();
     hideTip();
@@ -987,6 +1206,13 @@
         separator.className = "cx-menu-separator";
         separator.setAttribute("role", "separator");
         menu.append(separator);
+        continue;
+      }
+      if (entry.heading) {
+        const heading = document.createElement("div");
+        heading.className = "cx-menu-heading";
+        heading.textContent = entry.heading;
+        menu.append(heading);
         continue;
       }
       if (entry.note) {
@@ -1325,34 +1551,259 @@
   const isCurrentThread = (thread) =>
     thread.row ? thread.row.getAttribute("aria-current") === "page" : decodeURI(routePath()) === decodeURI(thread.path ?? "");
 
-  // Popover listing every working thread: project icon, title, project and time running.
+  // The live time (or "waiting") and LED of a popover row. A waiting row has no data-since, so
+  // updateWorkingMenuTimes leaves its label alone.
+  const fillWorkingRow = (item, thread) => {
+    if (isCurrentThread(thread)) item.setAttribute("aria-current", "true");
+    if (thread.waiting) item.dataset.waiting = "true";
+    item.querySelector(".cx-working-title").textContent = thread.title || "Untitled thread";
+    const time = item.querySelector(".cx-working-time");
+    if (!thread.waiting) time.dataset.since = thread.startedAt ?? "";
+    time.textContent = thread.waiting ? "waiting" : elapsed(thread.startedAt);
+    syncSpin(item);
+    return thread.waiting ? "waiting" : `working ${time.textContent}`;
+  };
+
+  // Top-level row: project icon, title, project and time running.
+  const workingEntry = (thread, avatars) => ({
+    action: () => openWorkingThread(thread),
+    render: (item) => {
+      item.classList.add("cx-working-item");
+      if (thread.children?.length) item.dataset.group = "true";
+      item.innerHTML =
+        '<span class="cx-working-avatar"></span><span class="cx-working-text"><span class="cx-working-title"></span><span class="cx-working-meta"><span class="cx-working-project"></span><span class="cx-working-time"></span></span></span><span class="cx-working-spinner" aria-hidden="true"></span>';
+      const avatar = item.querySelector(".cx-working-avatar");
+      avatar.innerHTML = (thread.project && avatars.get(thread.project)) ?? ICONS.folder;
+      const wrapper = avatar.firstElementChild;
+      if (wrapper?.matches("span.relative") && wrapper.firstElementChild) wrapper.replaceWith(wrapper.firstElementChild);
+      item.querySelector(".cx-working-project").textContent =
+        (thread.project ?? "") + (thread.snoozed ? (thread.project ? " · snoozed" : "Snoozed") : "");
+      const state = fillWorkingRow(item, thread);
+      item.setAttribute("aria-label", `${thread.title}, ${thread.project ?? "no project"}, ${state}`);
+    },
+  });
+
+  // Subthread row: hangs from the line under its parent's icon, so it repeats neither icon nor
+  // project.
+  const workingSubEntry = (thread, parent) => ({
+    action: () => openWorkingThread(thread),
+    render: (item) => {
+      const { depth, rails } = thread;
+      item.classList.add("cx-working-item", "cx-working-sub");
+      item.dataset.last = String(!rails[depth - 1]);
+      item.style.setProperty("--cx-depth", depth);
+      item.innerHTML = `${rails
+        .map((more, level) => {
+          const elbow = level === depth - 1;
+          return elbow || more ? `<i class="cx-working-line${elbow ? " is-elbow" : ""}" style="--cx-level:${level}" aria-hidden="true"></i>` : "";
+        })
+        .join("")}<span class="cx-working-title"></span><span class="cx-working-time"></span><span class="cx-working-spinner" aria-hidden="true"></span>`;
+      const state = fillWorkingRow(item, thread);
+      item.setAttribute("aria-label", `${thread.title}, subthread of ${parent.title}, ${state}`);
+    },
+  });
+
+  // A thread waiting on you: project icon, title, and what it asks for. One click opens it.
+  const attentionEntry = (thread, avatars) => ({
+    action: () => openWorkingThread(thread),
+    render: (item) => {
+      item.classList.add("cx-working-item", "cx-attention-item");
+      item.innerHTML =
+        '<span class="cx-working-avatar"></span><span class="cx-working-text"><span class="cx-working-title"></span><span class="cx-working-meta"><span class="cx-working-project"></span><span class="cx-attention-kind"></span></span></span><span class="cx-attention-dot" aria-hidden="true"></span>';
+      const avatar = item.querySelector(".cx-working-avatar");
+      avatar.innerHTML = (thread.project && avatars.get(thread.project)) ?? ICONS.folder;
+      const wrapper = avatar.firstElementChild;
+      if (wrapper?.matches("span.relative") && wrapper.firstElementChild) wrapper.replaceWith(wrapper.firstElementChild);
+      if (isCurrentThread(thread)) item.setAttribute("aria-current", "true");
+      const kind = thread.kind === "approval" ? "needs approval" : "needs input";
+      item.querySelector(".cx-working-title").textContent = thread.title || "Untitled thread";
+      item.querySelector(".cx-working-project").textContent = thread.project ?? "";
+      item.querySelector(".cx-attention-kind").textContent = kind;
+      item.setAttribute("aria-label", `${thread.title}, ${thread.project ?? "no project"}, ${kind}`);
+    },
+  });
+
+  const workingTitle = (n) => (n === 1 ? "1 thread working" : `${n} threads working`);
+
+  // Popover listing every working thread, each with its live subthreads underneath. Threads
+  // waiting on you come first, under their own heading.
   const openWorkingMenu = (anchor) => {
     const { avatars } = railProjects();
-    const entries = working.map((thread) => ({
-      action: () => openWorkingThread(thread),
-      render: (item) => {
-        item.classList.add("cx-working-item");
-        if (isCurrentThread(thread)) item.setAttribute("aria-current", "true");
-        item.innerHTML =
-          '<span class="cx-working-avatar"></span><span class="cx-working-text"><span class="cx-working-title"></span><span class="cx-working-meta"><span class="cx-working-project"></span><span class="cx-working-time"></span></span></span><span class="cx-working-spinner" aria-hidden="true"></span>';
-        const avatar = item.querySelector(".cx-working-avatar");
-        avatar.innerHTML = (thread.project && avatars.get(thread.project)) ?? ICONS.folder;
-        const wrapper = avatar.firstElementChild;
-        if (wrapper?.matches("span.relative") && wrapper.firstElementChild) wrapper.replaceWith(wrapper.firstElementChild);
-        item.querySelector(".cx-working-title").textContent = thread.title || "Untitled thread";
-        item.querySelector(".cx-working-project").textContent =
-          (thread.project ?? "") + (thread.snoozed ? (thread.project ? " · snoozed" : "Snoozed") : "");
-        const time = item.querySelector(".cx-working-time");
-        time.dataset.since = thread.startedAt ?? "";
-        time.textContent = elapsed(thread.startedAt);
-        item.setAttribute("aria-label", `${thread.title}, ${thread.project ?? "no project"}, working ${time.textContent}`);
-        syncSpin(item);
-      },
-    }));
-    const n = working.length;
-    openMenu(anchor, n === 1 ? "1 thread working" : `${n} threads working`, entries, "cx-working-menu");
+    const alerts = shownAttention();
+    const entries = working.flatMap((thread) => [
+      workingEntry(thread, avatars),
+      ...(thread.children ?? []).map((child) => workingSubEntry(child, thread)),
+    ]);
+    const head = alerts.length
+      ? [{ heading: "Waiting on you" }, ...alerts.map((thread) => attentionEntry(thread, avatars)), ...(entries.length ? [{ heading: workingTitle(activeCount(working)) }] : [])]
+      : [];
+    openMenu(anchor, alerts.length ? null : workingTitle(activeCount(working)), [...head, ...entries], "cx-working-menu");
     anchor.setAttribute("aria-expanded", "true");
   };
+
+  // ---------- Thread switcher (Ctrl+Alt+J) ----------
+  // A centered palette of the same list as the working popover: threads waiting on you first,
+  // then working threads with their subthreads. It opens on the first row, so Ctrl+Alt+J then
+  // Enter answers the thread that needs you. Typing filters by title or project; 1–9 jump
+  // while the filter is empty.
+  let switcherEl = null;
+  let switcherOpener = null;
+
+  const closeSwitcher = (restoreFocus = true) => {
+    const el = switcherEl;
+    if (!el) return;
+    switcherEl = null;
+    el.classList.remove("is-open");
+    setTimeout(() => el.remove(), reduceMotion.matches ? 0 : 120);
+    document.removeEventListener("pointerdown", onSwitcherOutside, true);
+    if (restoreFocus && switcherOpener?.isConnected) switcherOpener.focus({ preventScroll: true });
+    switcherOpener = null;
+  };
+
+  const onSwitcherOutside = (event) => {
+    if (switcherEl && !switcherEl.contains(event.target)) closeSwitcher(false);
+  };
+
+  const openSwitcher = () => {
+    closeVulcan();
+    closeMenu();
+    hideTip();
+    refreshWorking();
+    switcherOpener = document.activeElement;
+    const { avatars } = railProjects();
+    const alerts = shownAttention();
+    // [{ entry, text, section, kind }] in display order; a subthread's text includes its
+    // parent's project so filtering by project keeps it.
+    const rows = [
+      ...alerts.map((thread) => ({ entry: attentionEntry(thread, avatars), text: `${thread.title} ${thread.project ?? ""}`, section: 0 })),
+      ...working.flatMap((thread) => {
+        const top = { entry: workingEntry(thread, avatars), text: `${thread.title} ${thread.project ?? ""}`, section: 1, thread };
+        return [
+          top,
+          ...(thread.children ?? []).map((child) => ({
+            entry: workingSubEntry(child, thread),
+            text: `${child.title} ${thread.project ?? ""}`,
+            section: 1,
+            sub: true,
+            top,
+            thread: child,
+          })),
+        ];
+      }),
+    ];
+
+    const el = document.createElement("div");
+    el.className = "cx-menu cx-working-menu cx-switcher";
+    el.setAttribute("role", "dialog");
+    el.setAttribute("aria-label", "Switch thread");
+    el.innerHTML =
+      '<div class="cx-switcher-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="text" spellcheck="false" autocomplete="off" placeholder="Filter by title or project" aria-label="Filter threads"></div><div class="cx-switcher-list" role="listbox"></div><div class="cx-switcher-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>1</kbd>–<kbd>9</kbd> jump</span><span><kbd>esc</kbd> close</span></div>';
+    const input = el.querySelector("input");
+    const list = el.querySelector(".cx-switcher-list");
+    let shown = [];
+    let active = 0;
+
+    const setActive = (i) => {
+      if (!shown.length) return;
+      active = (i + shown.length) % shown.length;
+      shown.forEach((row, index) => row.item.toggleAttribute("data-active", index === active));
+      shown[active].item.scrollIntoView({ block: "nearest" });
+    };
+    const open = (row) => {
+      if (!row) return;
+      closeSwitcher(false);
+      row.entry.action();
+    };
+
+    for (const row of rows) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.className = "cx-menu-item";
+      item.setAttribute("role", "option");
+      item.tabIndex = -1;
+      row.entry.render(item);
+      item.addEventListener("click", () => open(row));
+      item.addEventListener("pointermove", () => {
+        const index = shown.indexOf(row);
+        if (index >= 0 && index !== active) setActive(index);
+      });
+      row.item = item;
+    }
+
+    const render = () => {
+      const query = input.value.trim().toLowerCase();
+      // A matching subthread keeps its top-level thread above it, so the tree still reads.
+      const direct = rows.filter((row) => !query || row.text.toLowerCase().includes(query));
+      const hits = new Set(direct);
+      for (const row of direct) if (row.top) hits.add(row.top);
+      shown = rows.filter((row) => hits.has(row));
+      const busyRows = shown.filter((row) => row.section === 1);
+      const counted = busyRows.filter((row) => row.thread.counted !== false && (settings.countSubthreads === "all" || !row.sub));
+      list.replaceChildren();
+      const heading = (text) => {
+        const h = document.createElement("div");
+        h.className = "cx-menu-heading";
+        h.textContent = text;
+        list.append(h);
+      };
+      const waitingRows = shown.filter((row) => row.section === 0);
+      if (waitingRows.length) {
+        heading(`Waiting on you · ${waitingRows.length}`);
+        list.append(...waitingRows.map((row) => row.item));
+      }
+      if (busyRows.length) {
+        heading(counted.length ? `Working · ${counted.length}` : "Working");
+        list.append(...busyRows.map((row) => row.item));
+      }
+      if (!shown.length) {
+        const empty = document.createElement("div");
+        empty.className = "cx-switcher-empty";
+        empty.textContent = rows.length ? `No thread matches “${input.value.trim()}”` : "Nothing is working or waiting on you.";
+        list.append(empty);
+      }
+      // 1–9 badges on the first nine rows, shown only while the filter is empty.
+      shown.forEach((row, index) => {
+        if (!query && index < 9) row.item.dataset.key = String(index + 1);
+        else delete row.item.dataset.key;
+      });
+      el.toggleAttribute("data-filtering", Boolean(query));
+      setActive(Math.max(0, shown.indexOf(direct[0])));
+    };
+
+    input.addEventListener("input", render);
+    input.addEventListener("keydown", (event) => {
+      if (event.isComposing) return;
+      if (event.key === "ArrowDown" || (event.ctrlKey && event.key === "n")) {
+        event.preventDefault();
+        setActive(active + 1);
+      } else if (event.key === "ArrowUp" || (event.ctrlKey && event.key === "p")) {
+        event.preventDefault();
+        setActive(active - 1);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        open(shown[active]);
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeSwitcher();
+      } else if (event.key === "Tab") {
+        event.preventDefault();
+        setActive(active + (event.shiftKey ? -1 : 1));
+      } else if (/^[1-9]$/.test(event.key) && !input.value && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault();
+        open(shown[Number(event.key) - 1]);
+      }
+    });
+
+    render();
+    document.body.append(el);
+    switcherEl = el;
+    requestAnimationFrame(() => el.classList.add("is-open"));
+    input.focus({ preventScroll: true });
+    document.addEventListener("pointerdown", onSwitcherOutside, true);
+  };
+
+  const toggleSwitcher = () => (switcherEl ? closeSwitcher() : openSwitcher());
 
   const updateWorkingMenuTimes = () => {
     if (!menuEl?.classList.contains("cx-working-menu")) return;
@@ -1367,22 +1818,32 @@
     const li = ensureItem(menu, "working", () => {
       const el = railItem("working", "Working threads", 96);
       el.firstChild.classList.add("cx-rail-working");
-      el.firstChild.innerHTML = '<span class="cx-rail-spinner"></span><span class="cx-rail-count"></span>';
+      el.firstChild.innerHTML =
+        '<span class="cx-rail-spinner"></span><span class="cx-rail-count"></span><span class="cx-rail-alert" aria-hidden="true" hidden></span>';
       el.firstChild.addEventListener("click", () => {
         if (menuEl?.classList.contains("cx-working-menu")) return closeMenu(true);
         openWorkingMenu(el.firstChild);
       });
       return el;
     });
-    const count = working.length;
-    if (li.hidden !== (count === 0)) {
-      li.hidden = count === 0;
-      if (count > 0) syncSpin(li.firstChild);
+    const count = activeCount(working);
+    const alerts = shownAttention().length;
+    // Shown while anything runs, or while a thread waits on you (then the ring rests).
+    const show = count > 0 || alerts > 0;
+    if (li.hidden !== !show) {
+      li.hidden = !show;
+      if (show) syncSpin(li.firstChild);
     }
-    if (count === 0 && menuEl?.classList.contains("cx-working-menu")) closeMenu();
+    if (!show && menuEl?.classList.contains("cx-working-menu")) closeMenu();
     updateWorkingMenuTimes();
-    setIfChanged(li.querySelector(".cx-rail-count"), "textContent", count > 9 ? "9+" : String(count));
-    const label = count === 1 ? "1 thread working" : `${count} threads working`;
+    const shown = count || alerts;
+    setIfChanged(li.querySelector(".cx-rail-count"), "textContent", shown > 9 ? "9+" : String(shown));
+    setAttrIfChanged(li.firstChild, "data-idle", count === 0 ? "true" : null);
+    setAttrIfChanged(li.firstChild, "data-needs-input", alerts ? "true" : null);
+    const alertDot = li.querySelector(".cx-rail-alert");
+    if (alertDot) setIfChanged(alertDot, "hidden", alerts === 0);
+    const needs = alerts ? `${alerts} waiting on you` : "";
+    const label = count === 0 ? needs : needs ? `${workingTitle(count)} · ${needs}` : workingTitle(count);
     setAttrIfChanged(li.firstChild, "data-tip", label);
     setAttrIfChanged(li.firstChild, "aria-label", label);
   };
@@ -1396,8 +1857,8 @@
   };
 
   // ---------- Skin updates ----------
-  // The rail's "Codex skin" button: shows the skin version, checks the repo for new commits and
-  // runs "Update & restart" through the local updater agent (lib/agent.mjs), since a page can't
+  // T3 Vulcan's updates strip: shows the version, checks the repo for new commits and runs
+  // "Update & restart" through the local updater agent (lib/agent.mjs), since a page can't
   // run git or restart T3 itself. build-html.mjs bakes the revision, port and token into the page.
   const skinConfig = window.__codexSkin ?? null;
   const skinUpdate = { data: null, error: null, checkedAt: 0, checking: false, updating: false };
@@ -1453,17 +1914,17 @@
     }
   };
 
-  const runSkinUpdate = async (anchor) => {
+  const runSkinUpdate = async () => {
     skinUpdate.updating = true;
-    openSkinMenu(anchor);
+    syncVulcan();
     try {
       const result = await agentFetch("/update", { method: "POST" });
       if (!result.ok) throw new Error(result.error ?? "Update failed.");
-      // T3 quits and reopens in a few seconds; keep "Restarting" on screen until then.
+      // T3 quits and reopens in a few seconds; keep "Updating…" on screen until then.
     } catch (error) {
       skinUpdate.updating = false;
-      skinUpdate.error = error.message;
-      if (menuEl?.classList.contains("cx-skin-menu")) openSkinMenu(anchor);
+      skinUpdate.error = error instanceof TypeError ? "offline" : error.message;
+      syncVulcan();
     }
   };
 
@@ -1472,96 +1933,292 @@
     return minutes < 1 ? "just now" : minutes < 60 ? `${minutes}m ago` : `${Math.floor(minutes / 60)}h ago`;
   };
 
-  const openSkinMenu = (anchor) => {
-    const pending = skinPending();
-    const data = skinUpdate.data;
-    const offline = skinUpdate.error === "offline";
-    let headline;
-    let detail;
-    if (skinUpdate.updating) {
-      headline = "Updating…";
-      detail = "T3 Code restarts in a few seconds.";
-    } else if (offline) {
-      headline = "Updater not running";
-      detail = "Run ./install-auto-apply.sh (macOS) or install-auto-apply.ps1 (Windows) once.";
-    } else if (skinUpdate.error) {
-      headline = "Couldn't update";
-      detail = skinUpdate.error;
-    } else if (pending === "update") {
-      const next = data.latest?.version;
-      headline = next && next !== skinVersion ? `Version ${next} available` : data.behind === 1 ? "1 update available" : `${data.behind} updates available`;
-      detail = "Updating pulls it, applies it and restarts T3 Code.";
-    } else if (pending === "apply") {
-      headline = data.version && data.version !== skinVersion ? `Version ${data.version} ready` : "New skin ready";
-      detail = "Restart T3 Code to apply it.";
-    } else if (data) {
-      headline = "Up to date";
-      detail = data.fetchError ? `Couldn't reach GitHub: ${data.fetchError}` : `Checked ${ago(skinUpdate.checkedAt)}`;
-    } else {
-      headline = "Checking…";
-      detail = "";
-    }
-    const entries = [
-      {
-        note: (div) => {
-          div.innerHTML = '<span class="cx-skin-headline"></span><ul class="cx-skin-news"></ul><span class="cx-skin-detail"></span><span class="cx-skin-version"></span>';
-          div.dataset.state = skinUpdate.updating ? "busy" : pending ? "pending" : skinUpdate.error ? "error" : "ok";
-          div.children[0].textContent = headline;
-          // What's new: the waiting releases' entries, newest first.
-          const news = pending === "update" && !skinUpdate.updating ? (data.latest?.releases ?? []).flatMap((release) => release.items) : [];
-          for (const item of news.slice(0, NEWS_SHOWN)) {
-            const li = document.createElement("li");
-            li.textContent = item.title ?? item.text;
-            if (item.title && item.text) li.title = item.text;
-            div.children[1].append(li);
-          }
-          if (news.length > NEWS_SHOWN) {
-            const li = document.createElement("li");
-            li.className = "cx-skin-news-more";
-            li.textContent = `and ${news.length - NEWS_SHOWN} more`;
-            div.children[1].append(li);
-          }
-          div.children[1].hidden = !news.length;
-          div.children[2].textContent = detail;
-          div.children[2].hidden = !detail;
-          div.children[3].textContent = !skinVersion ? "Version unknown" : pending ? `You have ${skinVersion}` : `Version ${skinVersion}`;
-        },
-      },
-      "separator",
-    ];
-    if (pending && !skinUpdate.updating) {
-      entries.push({
-        label: pending === "update" ? "Update & restart" : "Apply & restart",
-        icon: ICONS.download,
-        action: () => runSkinUpdate(anchor),
-      });
-    }
-    entries.push({
-      label: "Changelog",
-      icon: ICONS.notes,
-      action: () => {
-        closeMenu(true);
-        // Desktop: T3 hands the link to the default browser. Browser build: a new tab.
-        if (window.desktopBridge?.openExternal) window.desktopBridge.openExternal(CHANGELOG_URL).catch(() => {});
-        else window.open(CHANGELOG_URL, "_blank", "noopener");
-      },
-    });
-    entries.push({
-      label: skinUpdate.checking ? "Checking…" : "Check for updates",
-      icon: ICONS.reset,
-      disabled: skinUpdate.checking || skinUpdate.updating,
-      action: async () => {
-        openSkinMenu(anchor);
-        await checkSkin(true);
-        openSkinMenu(anchor);
-      },
-    });
-    openMenu(anchor, "Pixel field", entries, "cx-skin-menu");
-    anchor.setAttribute("aria-expanded", "true");
+  const openChangelog = () => {
+    // Desktop: T3 hands the link to the default browser. Browser build: a new tab.
+    if (window.desktopBridge?.openExternal) window.desktopBridge.openExternal(CHANGELOG_URL).catch(() => {});
+    else window.open(CHANGELOG_URL, "_blank", "noopener");
   };
 
+  // ---------- T3 Vulcan Control Center ----------
+  // One centered dialog for the theme: version and updates on top, then every live setting.
+  // Opens from More > T3 Vulcan, right-click on Settings, the rail's update button, or Ctrl+Alt+V.
+  const VULCAN_ICON = icon(
+    '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
+  );
+  const CLOSE_ICON = icon('<path d="M18 6 6 18M6 6l12 12"/>');
+  const ACCENTS = [
+    ["amber", "Vulcan Amber", "#ff6a1a", "#e8560e"],
+    ["phosphor", "Phosphor", "#34d399", "#0f9d68"],
+    ["cyan", "Signal Cyan", "#22d3ee", "#0891b2"],
+    ["crimson", "Studio Red", "#f43f5e", "#d92d4b"],
+    ["mono", "Monochrome", "#d4d4d8", "#3f3f46"],
+  ];
+  const VULCAN_SECTIONS = [
+    {
+      title: "Active threads",
+      rows: [
+        { key: "waitingMode", label: "Waiting threads", hint: "Count waiting threads as active", options: [["subthreads", "Subthreads"], ["always", "Always"], ["never", "Never"]] },
+        { key: "countSubthreads", label: "Sidebar counts", hint: "Numbers shown on project & rail badges", options: [["top", "Top-level"], ["all", "With subthreads"]] },
+        { key: "attentionBadges", label: "Attention alerts", hint: "Highlight threads waiting on your input or approval", toggle: true },
+        { key: "rowSubthreadCount", label: "Subthread count on rows", hint: "Show “waiting · N” on active parent rows", toggle: true },
+      ],
+    },
+    {
+      title: "LED field",
+      rows: [
+        { key: "fieldMode", label: "Field motion", hint: "The dot field behind the window", options: [["animated", "Animated"], ["still", "Still"], ["off", "Off"]] },
+        { key: "fieldIntensity", label: "Intensity", hint: "How brightly the dots glow", options: [["subtle", "Subtle"], ["balanced", "Balanced"], ["vivid", "Vivid"]] },
+        { key: "accent", label: "Accent LED", hint: "Badges, selection and field summits", swatches: true },
+      ],
+    },
+    {
+      title: "Layout",
+      rows: [{ key: "checkoutStrip", label: "Checkout strip", hint: "Position of the branch & checkout bar", options: [["above", "Above composer"], ["below", "Below composer"]] }],
+    },
+  ];
+
+  const esc = (text) => String(text).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+  const segmented = (name, options, attr = "data-setting") =>
+    `<div class="cx-vulcan-seg" role="radiogroup" aria-label="${esc(name.label)}" ${attr}="${name.key}">${options
+      .map(([value, label]) => `<button type="button" role="radio" aria-checked="false" tabindex="-1" data-value="${value}">${esc(label)}</button>`)
+      .join("")}</div>`;
+
+  const vulcanRow = (row) => {
+    let control;
+    if (row.toggle) {
+      control = `<button type="button" class="cx-vulcan-switch" role="switch" aria-checked="false" aria-label="${esc(row.label)}" data-toggle="${row.key}"><i></i></button>`;
+    } else if (row.swatches) {
+      control = `<div class="cx-vulcan-swatches" role="radiogroup" aria-label="${esc(row.label)}" data-setting="${row.key}">${ACCENTS.map(
+        ([value, label, dark, light]) =>
+          `<button type="button" class="cx-vulcan-swatch" role="radio" aria-checked="false" tabindex="-1" data-value="${value}" aria-label="${esc(label)}" title="${esc(label)}" style="--sw-dark:${dark};--sw-light:${light}"><i></i></button>`,
+      ).join("")}</div>`;
+    } else {
+      control = segmented(row, row.options);
+    }
+    return `<div class="cx-vulcan-row" data-row="${row.key}"><div class="cx-vulcan-label"><span>${esc(row.label)}</span><small>${esc(row.hint)}</small></div>${control}</div>`;
+  };
+
+  // What the updates strip says right now.
+  const updateState = () => {
+    const pending = skinPending();
+    const data = skinUpdate.data;
+    if (!skinConfig) return { tone: "quiet", headline: "Updates unavailable", detail: "This build has no updater" };
+    if (skinUpdate.updating) return { tone: "busy", headline: "Updating…", detail: "T3 Code restarts in a few seconds" };
+    // The updater is gone: its last answer may still say an update waits, but the button can't
+    // install it, so say how to bring the updater back instead.
+    if (skinUpdate.error === "offline") return { tone: "warn", headline: "Updater not running", detail: "Run ./install-auto-apply.sh once (Windows: install-auto-apply.ps1)" };
+    // A failed update keeps the offer on screen with the reason, so the next click is a retry.
+    const failed = skinUpdate.error ? `Last try failed: ${skinUpdate.error}` : null;
+    if (pending === "update") {
+      const next = data.latest?.version;
+      const news = (data.latest?.releases ?? []).flatMap((release) => release.items);
+      return {
+        tone: "pending",
+        headline: next && next !== skinVersion ? `Version ${next} available` : data.behind === 1 ? "1 update available" : `${data.behind} updates available`,
+        detail: failed ?? (skinVersion ? `You have ${skinVersion}` : ""),
+        news,
+        primary: failed ? "Try again" : "Update & restart",
+      };
+    }
+    if (pending === "apply") {
+      return {
+        tone: "pending",
+        headline: data.version && data.version !== skinVersion ? `Version ${data.version} ready` : "New version ready",
+        detail: failed ?? "Restart T3 Code to apply it",
+        news: [],
+        primary: failed ? "Try again" : "Apply & restart",
+      };
+    }
+    if (skinUpdate.error) return { tone: "warn", headline: "Couldn't update", detail: skinUpdate.error };
+    if (skinUpdate.checking || !data) return { tone: "quiet", headline: "Checking…", detail: "" };
+    return { tone: "ok", headline: "Up to date", detail: data.fetchError ? "Couldn't reach GitHub" : `Checked ${ago(skinUpdate.checkedAt)}` };
+  };
+
+  const renderUpdate = (strip) => {
+    const state = updateState();
+    const key = JSON.stringify([state, skinUpdate.checking]);
+    if (strip.dataset.key === key) return;
+    strip.dataset.key = key;
+    strip.dataset.tone = state.tone;
+    const focused = strip.contains(document.activeElement) ? document.activeElement.dataset.action : null;
+    if (state.tone === "pending") {
+      const news = state.news.slice(0, NEWS_SHOWN);
+      const more = state.news.length - news.length;
+      strip.innerHTML =
+        `<div class="cx-vulcan-update-head"><span class="cx-vulcan-update-led" aria-hidden="true"></span><span class="cx-vulcan-update-headline">${esc(state.headline)}</span>${
+          state.detail ? `<span class="cx-vulcan-update-detail">${esc(state.detail)}</span>` : ""
+        }</div>` +
+        (news.length
+          ? `<ul class="cx-vulcan-news">${news
+              .map((item) => `<li${item.title && item.text ? ` title="${esc(item.text)}"` : ""}>${esc(item.title ?? item.text)}</li>`)
+              .join("")}${more > 0 ? `<li class="is-more">and ${more} more</li>` : ""}</ul>`
+          : "") +
+        `<div class="cx-vulcan-update-actions"><button type="button" class="cx-vulcan-btn is-primary" data-action="update">${ICONS.download}<span>${esc(state.primary)}</span></button><button type="button" class="cx-vulcan-btn" data-action="changelog">Changelog</button></div>`;
+    } else {
+      const canCheck = Boolean(skinConfig) && state.tone !== "busy";
+      strip.innerHTML =
+        `<span class="cx-vulcan-update-led" aria-hidden="true"></span><span class="cx-vulcan-update-text"><span class="cx-vulcan-update-headline">${esc(state.headline)}</span>${
+          state.detail ? `<span class="cx-vulcan-update-detail">${esc(state.detail)}</span>` : ""
+        }</span><span class="cx-vulcan-update-actions">${
+          canCheck ? `<button type="button" class="cx-vulcan-micro" data-action="check"${skinUpdate.checking ? " disabled" : ""}>${skinUpdate.checking ? "Checking" : "Check"}</button>` : ""
+        }<button type="button" class="cx-vulcan-micro" data-action="changelog">Changelog</button></span>`;
+    }
+    if (focused) strip.querySelector(`[data-action="${focused}"]`)?.focus({ preventScroll: true });
+  };
+
+  let vulcanEl = null;
+  let vulcanOpener = null;
+
+  // Mirrors settings, appearance and update state into the open dialog; cheap when nothing changed.
+  function syncVulcan() {
+    if (!vulcanEl) return;
+    const dark = root.classList.contains("dark");
+    for (const group of vulcanEl.querySelectorAll("[data-setting], [data-appearance-group]")) {
+      const current = group.hasAttribute("data-appearance-group") ? (dark ? "dark" : "light") : String(settings[group.dataset.setting]);
+      for (const option of group.querySelectorAll("[role=radio]")) {
+        const on = option.dataset.value === current;
+        setAttrIfChanged(option, "aria-checked", String(on));
+        setAttrIfChanged(option, "tabindex", on ? "0" : "-1");
+      }
+    }
+    for (const toggle of vulcanEl.querySelectorAll("[data-toggle]")) setAttrIfChanged(toggle, "aria-checked", String(Boolean(settings[toggle.dataset.toggle])));
+    // Intensity has nothing to act on while the field is off.
+    const intensity = vulcanEl.querySelector('[data-row="fieldIntensity"]');
+    const fieldOff = settings.fieldMode === "off";
+    setAttrIfChanged(intensity, "data-disabled", fieldOff ? "true" : null);
+    for (const option of intensity.querySelectorAll("button")) setIfChanged(option, "disabled", fieldOff);
+    setIfChanged(vulcanEl.querySelector('[data-action="reset"]'), "disabled", settingsAtDefaults());
+    renderUpdate(vulcanEl.querySelector(".cx-vulcan-update"));
+  }
+
+  const buildVulcan = () => {
+    const backdrop = document.createElement("div");
+    backdrop.className = "cx-vulcan-backdrop";
+    backdrop.innerHTML = `<div class="cx-vulcan-modal" role="dialog" aria-modal="true" aria-labelledby="cx-vulcan-title" tabindex="-1">
+      <header class="cx-vulcan-head">
+        <div class="cx-vulcan-brand"><h2 id="cx-vulcan-title">T3 Vulcan</h2><span class="cx-vulcan-version">${skinVersion ? `v${esc(skinVersion)}` : "dev"}</span></div>
+        <div class="cx-vulcan-head-tools">
+          <div class="cx-vulcan-seg is-compact" role="radiogroup" aria-label="Appearance" data-appearance-group><button type="button" role="radio" aria-checked="false" tabindex="-1" data-value="dark">Dark</button><button type="button" role="radio" aria-checked="false" tabindex="-1" data-value="light">Light</button></div>
+          <button type="button" class="cx-vulcan-close" data-action="close" aria-label="Close">${CLOSE_ICON}</button>
+        </div>
+      </header>
+      <div class="cx-vulcan-body">
+        <div class="cx-vulcan-update" aria-live="polite"></div>
+        ${VULCAN_SECTIONS.map(
+          (section) =>
+            `<section class="cx-vulcan-section" aria-label="${esc(section.title)}"><h3 class="cx-vulcan-eyebrow">${esc(section.title)}</h3>${section.rows.map(vulcanRow).join("")}</section>`,
+        ).join("")}
+      </div>
+      <footer class="cx-vulcan-foot">
+        <span class="cx-vulcan-keys"><kbd>Ctrl+Alt+V</kbd> Vulcan <span aria-hidden="true">·</span> <kbd>Ctrl+Alt+K</kbd> Toggle</span>
+        <button type="button" class="cx-vulcan-reset" data-action="reset">Reset defaults</button>
+      </footer>
+    </div>`;
+    const modal = backdrop.firstElementChild;
+    backdrop.addEventListener("pointerdown", (event) => {
+      if (event.target === backdrop) backdrop.dataset.pressed = "true";
+    });
+    backdrop.addEventListener("click", (event) => {
+      const pressed = backdrop.dataset.pressed === "true";
+      delete backdrop.dataset.pressed;
+      if (event.target === backdrop && pressed) return closeVulcan();
+      const target = event.target instanceof Element ? event.target.closest("button") : null;
+      if (!target || target.disabled || !modal.contains(target)) return;
+      const group = target.closest("[data-setting]");
+      if (group && target.dataset.value) {
+        const choice = SETTING_CHOICES[group.dataset.setting].find((value) => String(value) === target.dataset.value);
+        if (choice !== undefined && settings[group.dataset.setting] !== choice) setSettings({ [group.dataset.setting]: choice });
+        return;
+      }
+      if (target.closest("[data-appearance-group]")) {
+        setAppearance(target.dataset.value);
+        // T3 applies it on its storage event; show the choice now, the class confirms it.
+        for (const option of target.parentElement.children) option.setAttribute("aria-checked", String(option === target));
+        return;
+      }
+      if (target.dataset.toggle) return setSettings({ [target.dataset.toggle]: !settings[target.dataset.toggle] });
+      const action = target.dataset.action;
+      if (action === "close") closeVulcan();
+      else if (action === "reset") setSettings({ ...SETTING_DEFAULTS });
+      else if (action === "changelog") openChangelog();
+      else if (action === "update") runSkinUpdate();
+      else if (action === "check") {
+        const checking = checkSkin(true);
+        syncVulcan();
+        checking?.then(syncVulcan);
+      }
+    });
+    modal.addEventListener("keydown", (event) => {
+      // Arrow keys move through a segmented control or the swatches, selecting as they go.
+      const group = event.target instanceof Element ? event.target.closest("[role=radiogroup]") : null;
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+      if (group && step) {
+        const options = [...group.querySelectorAll("[role=radio]:not(:disabled)")];
+        const next = options[(options.indexOf(event.target) + step + options.length) % options.length];
+        if (next) {
+          event.preventDefault();
+          next.click();
+          next.focus();
+        }
+        return;
+      }
+      if (event.key !== "Tab") return;
+      // Focus stays inside the dialog.
+      const focusable = [...modal.querySelectorAll('button:not(:disabled):not([tabindex="-1"])')];
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === modal)) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    });
+    return backdrop;
+  };
+
+  // Escape closes the dialog before T3 (or the composer) sees it.
+  const onVulcanKey = (event) => {
+    if (event.key !== "Escape" || !vulcanEl || viewers.length) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    closeVulcan();
+  };
+
+  const openVulcan = (opener = document.activeElement) => {
+    if (vulcanEl) return;
+    closeSwitcher(false);
+    closeMenu();
+    hideTip();
+    vulcanOpener = opener instanceof HTMLElement ? opener : null;
+    vulcanEl = buildVulcan();
+    document.body.append(vulcanEl);
+    syncVulcan();
+    window.addEventListener("keydown", onVulcanKey, true);
+    requestAnimationFrame(() => vulcanEl?.classList.add("is-open"));
+    const modal = vulcanEl.querySelector(".cx-vulcan-modal");
+    (modal.querySelector('[role=radio][tabindex="0"]') ?? modal).focus({ preventScroll: true });
+    // A fresh look at updates each time it opens, unless one just ran.
+    if (skinConfig && Date.now() - skinUpdate.checkedAt > 60_000) checkSkin().then(syncVulcan);
+  };
+
+  const closeVulcan = () => {
+    if (!vulcanEl) return;
+    const el = vulcanEl;
+    vulcanEl = null;
+    window.removeEventListener("keydown", onVulcanKey, true);
+    el.classList.remove("is-open");
+    setTimeout(() => el.remove(), reduceMotion.matches ? 0 : 160);
+    if (vulcanOpener?.isConnected) vulcanOpener.focus({ preventScroll: true });
+    vulcanOpener = null;
+  };
+
+  const toggleVulcan = (opener) => (vulcanEl ? closeVulcan() : openVulcan(opener));
+
   // One button at the top of the rail for everything the rail no longer shows: appearance, T3's
-  // own pages (Pull requests, Issues, Usage, Scheduled tasks, Archived threads) and the skin menu.
+  // own pages (Pull requests, Issues, Usage, Scheduled tasks, Archived threads) and T3 Vulcan.
   const MORE_ICONS = {
     more: icon('<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/>'),
     sun: icon('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
@@ -1573,9 +2230,10 @@
   const clickT3Item = (label) => document.querySelector(`[data-slot="sidebar-footer"] [aria-label="${label}"]`)?.click();
   const openMoreMenu = (anchor) => {
     const dark = root.classList.contains("dark");
+    const pending = skinPending();
     openMenu(
       anchor,
-      "Pixel field",
+      "T3 Vulcan",
       [
         { icon: dark ? MORE_ICONS.sun : MORE_ICONS.moon, label: dark ? "Light mode" : "Dark mode", action: () => setAppearance(dark ? "light" : "dark") },
         "separator",
@@ -1584,7 +2242,15 @@
         { icon: MORE_ICONS.usage, label: "Usage", action: () => clickT3Item("Usage") },
         { icon: ICONS.scheduled, label: "Scheduled tasks", action: () => navigate("/settings/scheduled-tasks") },
         { icon: ICONS.archived, label: "Archived threads", action: () => navigate("/settings/archived") },
-        ...(skinConfig ? ["separator", { icon: ICONS.palette, label: skinPending() ? "Skin update ready" : "Skin version & updates", action: () => setTimeout(() => openSkinMenu(anchor), 0) }] : []),
+        "separator",
+        {
+          render: (item) => {
+            item.classList.add("cx-vulcan-entry");
+            item.innerHTML = `${VULCAN_ICON}<span>T3 Vulcan</span>${pending ? '<em class="cx-menu-tag">Update</em>' : ""}`;
+            if (pending) item.setAttribute("aria-label", "T3 Vulcan, update available");
+          },
+          action: () => openVulcan(anchor),
+        },
       ],
       "cx-more-menu",
     );
@@ -1602,38 +2268,31 @@
     });
   };
 
+  // Right-click on Settings opens T3 Vulcan any time.
+  const ensureSettingsHook = (menu) => {
+    const settingsButton = menu.querySelector('[aria-label="Settings"]');
+    if (!settingsButton || settingsButton.dataset.cxVulcan) return;
+    settingsButton.dataset.cxVulcan = "true";
+    settingsButton.addEventListener("contextmenu", (event) => {
+      if (!root.classList.contains("codex-skin")) return;
+      event.preventDefault();
+      toggleVulcan(settingsButton);
+    });
+  };
+
+  // Rail button above Settings, shown only while an update waits; opens T3 Vulcan.
   const ensureSkinButton = (menu) => {
     if (!skinConfig) return;
     const li = ensureItem(menu, "skin", () => {
-      const el = railItem("skin", "Pixel field", 97);
-      el.firstChild.innerHTML = ICONS.palette;
-      el.firstChild.addEventListener("click", () => {
-        if (menuEl?.classList.contains("cx-skin-menu")) return closeMenu(true);
-        openSkinMenu(el.firstChild);
-        // A fresh look each time the menu opens, unless one just ran.
-        if (Date.now() - skinUpdate.checkedAt > 60_000) checkSkin().then(() => {
-          if (menuEl?.classList.contains("cx-skin-menu")) openSkinMenu(el.firstChild);
-        });
-      });
+      const el = railItem("skin", "T3 Vulcan", 97);
+      el.firstChild.innerHTML = VULCAN_ICON;
+      el.firstChild.addEventListener("click", () => toggleVulcan(el.firstChild));
       return el;
     });
     const pending = skinPending();
-    // Out of the way unless there is something to do; right-click Settings opens it any time.
     if (li.hidden !== !pending) li.hidden = !pending;
-    const settings = menu.querySelector('[aria-label="Settings"]');
-    if (settings && !settings.dataset.cxSkinMenu) {
-      settings.dataset.cxSkinMenu = "true";
-      settings.addEventListener("contextmenu", (event) => {
-        event.preventDefault();
-        if (menuEl?.classList.contains("cx-skin-menu")) return closeMenu(true);
-        openSkinMenu(settings);
-        if (Date.now() - skinUpdate.checkedAt > 60_000) checkSkin().then(() => {
-          if (menuEl?.classList.contains("cx-skin-menu")) openSkinMenu(settings);
-        });
-      });
-    }
     setAttrIfChanged(li.firstChild, "data-attention", pending ? "true" : null);
-    const label = pending === "update" ? "Pixel field · update available" : pending === "apply" ? "Pixel field · restart to apply" : "Pixel field";
+    const label = pending ? "T3 Vulcan · update available" : "T3 Vulcan";
     setAttrIfChanged(li.firstChild, "data-tip", label);
     setAttrIfChanged(li.firstChild, "aria-label", label);
   };
@@ -1659,6 +2318,7 @@
     ensureProjects(menu);
     ensureWorkingBadge(menu);
     ensureSkinButton(menu);
+    ensureSettingsHook(menu);
     ensureMoreMenu(menu);
     ensureWorkingShelf();
     rememberFocusedThread();
@@ -1810,12 +2470,53 @@
   // :root rule with whatever it receives, so the skin swaps in a complete Codex palette.
   const THEME_FRAGMENT = "#t3-theme=";
   const THEME_METHOD = "ui/notifications/host-context-changed";
-  // Pixel field charts: ink, then amber, then greys, so a chart never turns into a rainbow.
+  // T3 Vulcan charts: ink, then amber, then greys, so a chart never turns into a rainbow.
   const FRAME_CHARTS = {
     light: ["#e8560e", "#62625c", "#9a9a93", "#c4c4be", "#3a3a37"],
     dark: ["#ff6a1a", "#92928d", "#62625e", "#c9c9c4", "#3d3d3a"],
   };
   const FRAME_INFO = { light: "#62625c", dark: "#92928d" };
+  // Quiet surfaces and a calm syntax palette for code and diagrams inside renders: sand/amber
+  // strings and types, slate-blue keywords and functions, cool muted comments, crimson errors.
+  // Tuned against the T3 Vulcan grounds (#0d0d0e dark, #f6f6f4 light), at least 4.5:1 on both.
+  const FRAME_CODE = {
+    light: {
+      "--surface-subtle": "rgba(0, 0, 0, 0.025)",
+      "--surface-elevated": "#ffffff",
+      "--border-subtle": "rgba(0, 0, 0, 0.07)",
+      "--syn-bg": "#efefeb",
+      "--syn-fg": "#1f1f1d",
+      "--syn-comment": "#64676d",
+      "--syn-kw": "#3d5a99",
+      "--syn-str": "#8a5a12",
+      "--syn-fn": "#2f6280",
+      "--syn-type": "#9a4a12",
+      "--syn-num": "#a8430e",
+      "--syn-op": "#55554f",
+      "--syn-prop": "#4a5560",
+      "--syn-err": "#b8332f",
+      "--syn-add": "#2b7a48",
+      "--syn-del": "#b8332f",
+    },
+    dark: {
+      "--surface-subtle": "rgba(255, 255, 255, 0.025)",
+      "--surface-elevated": "#161617",
+      "--border-subtle": "rgba(255, 255, 255, 0.06)",
+      "--syn-bg": "#121214",
+      "--syn-fg": "#e4e4e0",
+      "--syn-comment": "#7c808a",
+      "--syn-kw": "#93a8d6",
+      "--syn-str": "#d9b47a",
+      "--syn-fn": "#8fbcd4",
+      "--syn-type": "#e8a26a",
+      "--syn-num": "#ff9a5c",
+      "--syn-op": "#a3a39d",
+      "--syn-prop": "#b9c2cc",
+      "--syn-err": "#f07a7a",
+      "--syn-add": "#7fd49b",
+      "--syn-del": "#f07a7a",
+    },
+  };
   const themedFrames = new Set();
   const originalThemes = {};
 
@@ -1867,6 +2568,7 @@
       "--font-sans": read("--cx-font"),
       "--font-mono": read("--cx-mono"),
       "--font-led": read("--cx-led"),
+      ...FRAME_CODE[appearance],
     };
     for (const name in variables) if (!variables[name]) delete variables[name];
     return { appearance, variables };
@@ -1876,12 +2578,16 @@
     const at = src.indexOf(THEME_FRAGMENT);
     if (at === -1) return src;
     try {
-      const theme = JSON.parse(decodeURIComponent(src.slice(at + THEME_FRAGMENT.length)));
+      const start = at + THEME_FRAGMENT.length;
+      const amp = src.indexOf("&", start);
+      const raw = amp === -1 ? src.slice(start) : src.slice(start, amp);
+      const tail = amp === -1 ? "" : src.slice(amp);
+      const theme = JSON.parse(decodeURIComponent(raw));
       originalThemes[theme.appearance] = theme;
       if (!root.classList.contains("codex-skin")) return src;
       const skin = frameTheme();
       const variables = { ...theme.variables, ...skin.variables };
-      return `${src.slice(0, at)}${THEME_FRAGMENT}${encodeURIComponent(JSON.stringify({ ...theme, variables }))}`;
+      return `${src.slice(0, at)}${THEME_FRAGMENT}${encodeURIComponent(JSON.stringify({ ...theme, variables }))}${tail}`;
     } catch {
       return src;
     }
@@ -1908,23 +2614,41 @@
       }
     }, 60);
 
-  document.addEventListener("load", (event) => event.target instanceof HTMLIFrameElement && themedFrames.has(event.target) && repaintFrames(), true);
-  // T3 caps each frame at the height stored with the render (and at 2000px). Size the frame
-  // box from the frame's own size reports instead, so renders never scroll inside the chat.
+  document.addEventListener(
+    "load",
+    (event) => {
+      if (!(event.target instanceof HTMLIFrameElement)) return;
+      if (!themedFrames.has(event.target) && event.target.closest(".group\\/html-render")) themedFrames.add(event.target);
+      if (themedFrames.has(event.target)) repaintFrames();
+    },
+    true,
+  );
+  // T3 caps each frame box at the height stored with the render (2000px) and at 20000px once
+  // measured. Size the box from the frame's own size reports instead, with no cap at all, so
+  // a render never scrolls inside the chat or gets cut off.
+  const RENDER_BOX = ".group\\/html-render";
+  const frameFor = (source) => {
+    if (!source) return null;
+    for (const frame of themedFrames) if (frame.contentWindow === source) return frame;
+    // A frame created before the skin's setAttribute hook (or by a path that skipped it).
+    for (const frame of document.querySelectorAll(`${RENDER_BOX} iframe`)) {
+      if (frame.contentWindow !== source) continue;
+      themedFrames.add(frame);
+      return frame;
+    }
+    return null;
+  };
   window.addEventListener("message", (event) => {
     const data = event.data;
     if (data?.jsonrpc !== "2.0" || data.method !== "ui/notifications/size-changed") return;
     const height = data.params?.height;
-    if (typeof height !== "number" || !(height > 0)) return;
-    for (const frame of themedFrames) {
-      if (frame.contentWindow !== event.source) continue;
-      const box = frame.parentElement;
-      if (!box?.classList.contains("group/html-render")) return;
-      box.style.setProperty("--cx-frame-height", `${Math.ceil(height)}px`);
-      box.dataset.cxFrameHeight = "";
-      addExpandButton(box);
-      return;
-    }
+    if (typeof height !== "number" || !Number.isFinite(height) || !(height > 0)) return;
+    const box = frameFor(event.source)?.closest(RENDER_BOX);
+    if (!box) return;
+    const value = `${Math.ceil(height)}px`;
+    if (box.style.getPropertyValue("--cx-frame-height") !== value) box.style.setProperty("--cx-frame-height", value);
+    if (!("cxFrameHeight" in box.dataset)) box.dataset.cxFrameHeight = "";
+    addExpandButton(box);
   });
 
   // ---------- Full-screen viewer ----------
@@ -1982,8 +2706,7 @@
   window.addEventListener("message", (event) => {
     const data = event.data;
     if (data?.jsonrpc !== "2.0" || typeof data.method !== "string" || !data.method.startsWith("cx/")) return;
-    let frame = null;
-    for (const candidate of themedFrames) if (candidate.contentWindow === event.source) frame = candidate;
+    const frame = frameFor(event.source);
     if (!frame) return;
     if (data.method === "cx/escape") closeViewer();
     else if (data.method === "cx/expand") openRender(frame);
@@ -2042,9 +2765,11 @@
     if (key === lastFrameThemeKey) return;
     lastFrameThemeKey = key;
     repaintFrames();
+    // Appearance flipped: the field's ink and alpha change, and the Control Center follows.
+    schedule();
   }).observe(root, { attributes: true, attributeFilter: ["class"] });
 
-  // ---------- Pixel field rows ----------
+  // ---------- T3 Vulcan rows ----------
   // Each T3 thread card keeps its behaviour (click, menu, Settle) but its look is drawn here from
   // T3's thread store, as designed: title and time, then the project chip, branch and diff (or
   // the LED loop and elapsed time while it works). Cards the store doesn't know keep T3's look.
@@ -2124,7 +2849,11 @@
       let endHtml = "";
       if (busy) {
         const started = Date.parse(thread.latestRun?.startedAt ?? thread.runtime?.activityStartedAt ?? thread.updatedAt ?? "") || null;
-        endHtml = `<i class="cx-led"></i>${waiting ? "waiting" : started ? elapsed(started) : ""}`;
+        // Waiting on its own work, or running but blocked on another thread (T3's "Waiting"):
+        // "waiting · 3" counts the active subthreads it waits on (Control Center setting).
+        const waitingLabel = waiting || thread.blockedOnThreadWait === true;
+        const subs = waitingLabel && settings.rowSubthreadCount ? activeSubCount.get(threadKey(thread)) ?? 0 : 0;
+        endHtml = `<i class="cx-led"></i>${waitingLabel ? (subs ? `waiting · ${subs}` : "waiting") : started ? elapsed(started) : ""}`;
       } else if (pr && (pr.additions || pr.deletions)) {
         endHtml = `<b class="cx-add">+${compact(pr.additions ?? 0)}</b> <b class="cx-del">−${compact(pr.deletions ?? 0)}</b>`;
       }
@@ -2209,6 +2938,12 @@
     const CELL = 7, DOT = 2.2, FRAME_MS = 1000 / 30;
     const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
     let canvas, ctx, cells, cctx, img, mask, w = 0, h = 0, dpr = 1, cols = 0, rows = 0;
+    // One LED cell in whole device pixels (cpx), and the same cell in CSS pixels (cell). At a
+    // fractional scale (Windows 125%/150%, browser zoom) CELL * dpr is not a whole number: the
+    // dot tile used to round while the cells did not, so dots slid across cell edges and split
+    // in two every ~35 cells, drawing straight seams through the field. Snapping the cell to
+    // whole device pixels keeps every dot inside its own cell at any scale.
+    let cpx = CELL, cell = CELL;
     let ink = [150, 150, 154], amber = [255, 106, 26], alpha = 1, busy = false, running = false;
     let dimRects = [], dimMask = null, timer = 0, quietCenter = -1, quietHalf = 0;
     const DIM = 0.64, DIM_FEATHER = 18;
@@ -2216,7 +2951,7 @@
       if (!cols) return;
       dimMask = new Float32Array(cols * rows);
       for (const [x, y, rw, rh] of dimRects) {
-        const x0 = x / CELL, y0 = y / CELL, x1 = (x + rw) / CELL, y1 = (y + rh) / CELL;
+        const x0 = x / cell, y0 = y / cell, x1 = (x + rw) / cell, y1 = (y + rh) / cell;
         const i0 = Math.max(0, Math.floor(x0 - DIM_FEATHER)), i1 = Math.min(cols, Math.ceil(x1 + DIM_FEATHER));
         const j0 = Math.max(0, Math.floor(y0 - DIM_FEATHER)), j1 = Math.min(rows, Math.ceil(y1 + DIM_FEATHER));
         for (let j = j0; j < j1; j++) {
@@ -2251,15 +2986,19 @@
     const setup = () => {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
-      cols = Math.ceil(w / CELL);
-      rows = Math.ceil(h / CELL);
+      cpx = Math.max(2, Math.round(CELL * dpr));
+      cell = cpx / dpr;
+      cols = Math.ceil(canvas.width / cpx);
+      rows = Math.ceil(canvas.height / cpx);
       cells = new OffscreenCanvas(cols, rows);
       cctx = cells.getContext("2d");
       img = cctx.createImageData(cols, rows);
-      const tile = new OffscreenCanvas(Math.round(CELL * dpr), Math.round(CELL * dpr));
+      const tile = new OffscreenCanvas(cpx, cpx);
       const tctx = tile.getContext("2d");
       tctx.fillStyle = "#000";
-      tctx.fillRect(0, 0, DOT * dpr, DOT * dpr);
+      // Whole device pixels too, so every dot has the same crisp size.
+      const dot = Math.max(1, Math.round(DOT * dpr));
+      tctx.fillRect(0, 0, dot, dot);
       mask = ctx.createPattern(tile, "repeat");
     };
     // Brightness of each layer, from the resting floor (valley) to the summit.
@@ -2282,7 +3021,10 @@
         land = new Float32Array(gw * gh);
         shimmer = new Float32Array(gw * gh);
       }
-      const qc = quietCenter < 0 ? cols / 2 : quietCenter / CELL, qh = quietHalf / CELL, qe = 200 / CELL;
+      // The calm zone fades out inside the composer's edges, never past them: when the chat
+      // column widens (thread details hidden, narrow windows) a feather reaching 200px beyond the
+      // column used to cover the whole window and the field went black.
+      const qc = quietCenter < 0 ? cols / 2 : quietCenter / cell, qh = quietHalf / cell, qe = Math.min(160, quietHalf) / cell;
       for (let gj = 0; gj < gh; gj++) {
         for (let gi = 0; gi < gw; gi++) {
           const i = gi * STEP, j = gj * STEP;
@@ -2294,8 +3036,8 @@
           const fine = n3(x * 0.078 - y * 0.052 + 31, y * 0.08 + x * 0.052 + 7, t * 0.13);
           const ridge = 1 - Math.abs(fine * 2 - 1);
           let e = (0.58 * broad + 0.12 * fine + 0.3 * ridge - LOW) / (HIGH - LOW);
-          const quiet = 1 - smooth(0, qe, Math.abs(i - qc) - qh);
-          e -= quiet * (0.1 + 0.24 * Math.max(0, e));
+          const quiet = qh > 0 ? 1 - smooth(-qe, 0, Math.abs(i - qc) - qh) : 0;
+          e -= quiet * (0.08 + 0.18 * Math.max(0, e));
           const g = gj * gw + gi;
           land[g] = e;
           shimmer[g] = 0.87 + 0.2 * n3(i * 0.16 + 3, j * 0.16 + 11, t * 0.42);
@@ -2346,12 +3088,12 @@
         }
       }
       cctx.putImageData(img, 0, 0);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.globalCompositeOperation = "source-over";
-      ctx.clearRect(0, 0, w, h);
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(cells, 0, 0, cols * CELL, rows * CELL);
+      // Device pixels throughout: each cell is exactly cpx pixels, the dot tile repeats every cpx.
       ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = "source-over";
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(cells, 0, 0, cols * cpx, rows * cpx);
       ctx.globalCompositeOperation = "destination-in";
       ctx.fillStyle = mask;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -2374,18 +3116,30 @@
       }
       timer = setTimeout(tick, Math.max(4, FRAME_MS - (performance.now() - t0)));
     };
+    // The page posts only the keys that changed, so every key is read on its own: a resize in one
+    // direction (or a new display scale alone) must not wipe the others or skip the re-setup.
+    // Reading them as a group used to leave h and dpr undefined after a width-only resize, and
+    // ignore height-only and scale-only changes: the canvas froze and the compositor stretched
+    // it, which beat the dots into vertical and horizontal seams.
     onmessage = ({ data: msg }) => {
       if (msg.canvas) {
         canvas = msg.canvas;
         ctx = canvas.getContext("2d");
       }
-      if (msg.w) ({ w, h, dpr } = msg);
-      if (msg.ink) ({ ink, amber, alpha } = msg);
+      const resized = "w" in msg || "h" in msg || "dpr" in msg;
+      if ("w" in msg) w = msg.w;
+      if ("h" in msg) h = msg.h;
+      if ("dpr" in msg) dpr = msg.dpr;
+      if ("ink" in msg) ink = msg.ink;
+      if ("amber" in msg) amber = msg.amber;
+      if ("alpha" in msg) alpha = msg.alpha;
       if (msg.dim) dimRects = msg.dim;
-      if ("quietCenter" in msg) ({ quietCenter, quietHalf } = msg);
+      if ("quietCenter" in msg) quietCenter = msg.quietCenter;
+      if ("quietHalf" in msg) quietHalf = msg.quietHalf;
       if ("busy" in msg) busy = msg.busy;
-      if (msg.w || msg.canvas) setup();
-      if (msg.dim || msg.w || msg.canvas) buildDim();
+      if (!canvas || !w || !h) return;
+      if (resized || msg.canvas) setup();
+      if (msg.dim || resized || msg.canvas) buildDim();
       if ("running" in msg) {
         running = msg.running;
         if (!running) lastMs = 0;
@@ -2442,7 +3196,9 @@
     return {
       w: window.innerWidth,
       h: window.innerHeight,
-      dpr: Math.min(2, window.devicePixelRatio || 1),
+      // The real scale (up to 3x), not 2x: a capped canvas is stretched by the compositor at
+      // zoomed or 3x scales, which blurs the dots and beats against the grid.
+      dpr: Math.min(3, window.devicePixelRatio || 1),
       ink: style.getPropertyValue("--cx-field-ink").split(",").map((v) => Number(v.trim()) || 0),
       amber: toRgb(style.getPropertyValue("--cx-amber").trim()),
       alpha: Number(style.getPropertyValue("--cx-field-alpha")) || 1,
@@ -2450,7 +3206,8 @@
       quietCenter: composer?.width ? Math.round(composer.left + composer.width / 2) : -1,
       quietHalf: composer?.width ? Math.round(composer.width / 2) : 0,
       busy: working.length > 0,
-      running: root.classList.contains("codex-skin") && !document.hidden && !reduceMotion.matches,
+      // "Still" and "Off" (Control Center) stop the loop: one still frame, no ongoing CPU.
+      running: root.classList.contains("codex-skin") && settings.fieldMode === "animated" && !document.hidden && !reduceMotion.matches,
     };
   };
 
@@ -2479,14 +3236,30 @@
     }
     // A <canvas> that leaves the body can't be handed over again: re-attach the same one.
     if (field.canvas.parentElement !== document.body) document.body.prepend(field.canvas);
+    // Field "Off": the canvas is hidden (CSS); only stop the worker, nothing to redraw.
+    if (settings.fieldMode === "off") return fieldSend({ running: false });
     fieldSend(fieldState());
   };
   window.addEventListener("resize", () => field.worker && fieldSend(fieldState()));
+  // A new display scale (window moved to another screen, OS scale or zoom) does not always fire
+  // "resize": watch the current ratio and re-arm on every change.
+  const watchScale = () => {
+    const query = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    query.addEventListener?.(
+      "change",
+      () => {
+        if (field.worker) fieldSend(fieldState());
+        watchScale();
+      },
+      { once: true },
+    );
+  };
+  watchScale();
   let dimQueued = false;
   document.addEventListener(
     "scroll",
     () => {
-      if (dimQueued || !field.worker) return;
+      if (dimQueued || !field.worker || settings.fieldMode === "off") return;
       dimQueued = true;
       requestAnimationFrame(() => {
         dimQueued = false;
@@ -2498,7 +3271,7 @@
   document.addEventListener("visibilitychange", () => field.worker && fieldSend(fieldState()));
   reduceMotion.addEventListener?.("change", () => field.worker && fieldSend(fieldState()));
 
-  // Collapsed sidebar: T3 makes the whole sidebar inert, rail included. Pixel field keeps the
+  // Collapsed sidebar: T3 makes the whole sidebar inert, rail included. T3 Vulcan keeps the
   // rail in use, so the skin lifts that and makes only the hidden search and list inert.
   const syncCollapsedRail = () => {
     const sidebar = document.querySelector('[data-slot="sidebar"]');
@@ -2578,6 +3351,7 @@
       timed("composerMask", syncComposerMask);
       timed("rows", ensureRows);
       timed("chrome", ensureSidebarChrome);
+      syncVulcan();
       syncCollapsedRail();
       // Chat width follows the details card; a root attribute instead of a page-wide :has().
       const details = Boolean(document.querySelector("[data-thread-details-card]"));
